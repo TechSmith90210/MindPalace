@@ -187,7 +187,7 @@ fun RootScreen(
                 ) {
                     EditProfileScreen(
                         onBackClick = {
-                            bottomNavController.navigate("profile_screen")
+                            bottomNavController.popBackStack()
                         }
                     )
                 }

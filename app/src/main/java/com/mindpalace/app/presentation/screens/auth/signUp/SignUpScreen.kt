@@ -6,6 +6,8 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -40,7 +42,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -138,9 +142,14 @@ fun SignUpScreen(
         if (signUpState is SignupState.Loading) {
             LoadingScreen()
         } else {
+            val layoutDirection = LocalLayoutDirection.current
             Column(
                 modifier = modifier
-                    .padding(innerPadding)
+                    .padding(
+                        start = innerPadding.calculateStartPadding(layoutDirection),
+                        end = innerPadding.calculateStartPadding(layoutDirection),
+                        bottom = innerPadding.calculateBottomPadding()
+                    )
                     .verticalScroll(rememberScrollState())
                     .imePadding(),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -151,7 +160,8 @@ fun SignUpScreen(
                     contentDescription = "Create Account Image",
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 230.dp)
+                        .heightIn(max = 230.dp),
+                    contentScale = ContentScale.Fit
                 )
 
                 Surface(

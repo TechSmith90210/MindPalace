@@ -6,6 +6,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -39,7 +41,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
@@ -125,9 +129,15 @@ fun LoginScreen(modifier: Modifier, navController: NavController, viewModel: Log
                 LoadingScreen()
             }
 
+            val layoutDirection = LocalLayoutDirection.current
+
             Column(
                 modifier = modifier
-                    .padding(innerPadding)
+                    .padding(
+                        start = innerPadding.calculateStartPadding(layoutDirection),
+                        end = innerPadding.calculateStartPadding(layoutDirection),
+                        bottom = innerPadding.calculateBottomPadding()
+                    )
                     .verticalScroll(rememberScrollState())
                     .imePadding(),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -138,7 +148,8 @@ fun LoginScreen(modifier: Modifier, navController: NavController, viewModel: Log
                     contentDescription = "Login Image",
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 230.dp)
+                        .heightIn(max = 210.dp),
+                    contentScale = ContentScale.Fit
                 )
 
                 Surface(

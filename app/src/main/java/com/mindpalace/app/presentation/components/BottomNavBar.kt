@@ -29,7 +29,7 @@ fun BottomNavBar(
     NavigationBar(
         containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.98f),
         modifier = Modifier
-            .height(80.dp)
+            .height(120.dp)
             .border(
                 0.1.dp,
                 MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.32f),

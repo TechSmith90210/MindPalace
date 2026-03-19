@@ -20,7 +20,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -29,9 +31,10 @@ import com.mindpalace.app.R
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WelcomeScreen(modifier: Modifier, onGetStartedClick: () -> Unit, onLoginClick: () -> Unit) {
-    val configuration = LocalConfiguration.current
-    val screenHeight = configuration.screenHeightDp.dp
-    val halfHeight = screenHeight / 3
+    val windowInfo = LocalWindowInfo.current
+    val density = LocalDensity.current
+    val screenHeight = with(density) { windowInfo.containerSize.height.toDp() }
+    val contentHeight = screenHeight / 3
     Scaffold(
         content = { padding ->
             // Main screen content
@@ -44,12 +47,13 @@ fun WelcomeScreen(modifier: Modifier, onGetStartedClick: () -> Unit, onLoginClic
                 Image(
                     painter = painterResource(R.drawable.welcome_image),
                     contentDescription = "Welcome Image",
-                    modifier = Modifier.padding(start = 40.dp, end = 40.dp)
+                    modifier = Modifier.padding(start = 40.dp, end = 40.dp),
+                    contentScale = ContentScale.Fit
                 )
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(halfHeight),
+                        .height(contentHeight),
                     border = BorderStroke(
                         1.dp, MaterialTheme.colorScheme.outline,
                     ),
