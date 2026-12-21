@@ -1,14 +1,11 @@
 package com.mindpalace.app.presentation.screens.mind_fragment
 
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.mindpalace.app.domain.model.MindFragment
 import com.mindpalace.app.domain.usecase.mind_fragment.MindFragmentUseCases
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -19,10 +16,6 @@ class MindFragmentViewModel @Inject constructor(
 
     private val _state = MutableStateFlow<MindFragmentState>(MindFragmentState.Idle)
     val state: StateFlow<MindFragmentState> = _state
-
-    private val _fragment = MutableStateFlow<MindFragment?>(null)
-    val fragment: StateFlow<MindFragment?> = _fragment.asStateFlow()
-
 
     fun createFragment() {
         viewModelScope.launch {
@@ -95,41 +88,6 @@ class MindFragmentViewModel @Inject constructor(
         }
     }
 
-
-    fun getFragmentById(fragmentId: String) {
-        viewModelScope.launch {
-            _state.value = MindFragmentState.Loading
-            val result = useCases.getFragment(fragmentId)
-            result.fold(
-                onSuccess = { fragmentData ->
-//                    Log.d("ViewModel", "Fragment loaded: ${fragmentData.toString()}")
-//                    Log.d("MindFragmentEditor", "Fragment content JSON: ${fragmentData.content}")
-
-                    _fragment.value = fragmentData
-                    _state.value = MindFragmentState.Success()
-                },
-                onFailure = { e ->
-                    Log.e("ViewModel", "Failed to load fragment: ${e.message}")
-                    _state.value = MindFragmentState.Error(e.message ?: "Unknown error")
-                }
-            )
-        }
-    }
-
-
-    fun updateFragment(fragment: MindFragment) {
-        viewModelScope.launch {
-            _state.value = MindFragmentState.Loading
-            val result = useCases.updateFragment(fragment)
-
-            if (result.isSuccess) {
-                _state.value = MindFragmentState.Success()
-            } else {
-                _state.value =
-                    MindFragmentState.Error(result.exceptionOrNull()?.message ?: "Unknown error")
-            }
-        }
-    }
 
     fun deleteFragment(userId: String, fragmentId: String) {
         viewModelScope.launch {

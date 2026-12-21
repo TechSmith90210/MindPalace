@@ -22,7 +22,7 @@ interface MindBlogRepository {
     suspend fun getBlogById(id: String): Result<MindBlogWithUser>
 
     //Update
-    suspend fun updateBlog(blog: MindBlog): Result<Unit>
+    suspend fun updateBlog(blog: MindBlog): Result<String>
 
     //Delete
     suspend fun deleteBlog(id: String): Result<Unit>

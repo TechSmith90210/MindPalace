@@ -39,7 +39,7 @@ Use only the publishable key. Administrative keys must never appear in the app o
 ./gradlew :app:testDebugUnitTest
 ```
 
-There are no test sources yet, so the test task reports `NO-SOURCE`. That is not evidence that behavior is correct. Add unit tests under `app/src/test/java` and instrumented tests under `app/src/androidTest/java`.
+Unit tests cover the editor save pipeline and blog field mapping only. Add unit tests under `app/src/test/java` and instrumented tests under `app/src/androidTest/java`.
 
 ## Layout
 
@@ -48,8 +48,10 @@ All paths are under `app/src/main/java/com/mindpalace/app/`.
 | Path | Contents |
 | --- | --- |
 | `core/` | Supabase client, time formatting, search highlighting |
+| `data/local/` | Room storage for unsaved editor drafts |
 | `data/repository/` | Repository implementations (all Supabase table access) |
 | `data/model/` | `MindFragmentJson`, the stored document format |
+| `domain/editor/` | Save pipeline (`DocumentSaver`), draft reconciliation, content encoding |
 | `domain/model/` | Serializable models mapped to table columns |
 | `domain/repository/` | Repository interfaces |
 | `domain/usecase/` | Use cases, grouped by `auth`, `user`, `mind_blog`, `mind_fragment` |
@@ -64,14 +66,15 @@ The intended flow is screen, view model, use case, repository interface, reposit
 - **Tables.** The app uses `users`, `mind_blogs`, and `mind_fragments`. Column names are set with `@SerialName` on the domain models.
 - **Database definitions.** `supabase/migrations/` holds the schema, grants, and row-level security policies, with rollbacks in `supabase/rollback/` and access tests in `supabase/tests/`. Check the live project before assuming a migration has been applied. Client-side filters are not access control.
 - **Document format.** Fragments and blogs store `content` as JSON: `{"title": ..., "blocks": [{"id": ..., "text": <HTML>}]}`. Changes must stay able to read existing documents. `MindFragmentJson.kt` has no package declaration.
-- **Editors.** Save logic currently lives in the editor composables, not the view models.
+- **Editors.** `DocumentSaver` is the only writer for a fragment or blog. Editor view models load documents and `EditorSessions` keeps one saver per account and document. Screens report edits through `AutoSave` and must not call update use cases themselves. Read-only documents get no saver.
+- **Writes.** Updates and deletes select the affected row and treat zero rows as a failure.
 
 ## Known defects
 
 Do not copy these patterns. The planned fixes are in `docs/IMPLEMENTATION_PLAN.md`.
 
-- Both save paths in `BlogEditorScreen.kt` construct `MindBlog` positionally and swap title and description. The declared order is `id, authorId, description, title, content, publishDate, lastUpdated`. Always use named arguments.
-- Editors mark content as saved before the server confirms it. The fragment editor has two competing writers.
+- Some existing blogs have title and description swapped by an earlier bug. Always construct `MindBlog` with named arguments.
+- A save retried within the same app session does not check whether the server copy changed elsewhere.
 - `SignOutUserUseCase` and `ProfileViewModel.updateProfile` ignore returned failures.
 - Repository `now` timestamps are captured once, when the repository is created.
 - Document content and user profiles are written to device logs.

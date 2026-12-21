@@ -1,7 +1,5 @@
 package com.mindpalace.app.presentation.screens.blog
 
-import BlockJson
-import MindFragmentJson
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -49,11 +47,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,21 +60,18 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.mindpalace.app.R
-import com.mindpalace.app.core.SupabaseClient
 import com.mindpalace.app.core.formatCustomDateTime
-import com.mindpalace.app.domain.model.MindBlog
 import com.mindpalace.app.presentation.components.AvatarImage
 import com.mindpalace.app.presentation.components.BlockComponent
 import com.mindpalace.app.presentation.components.EditingToolbar
 import com.mindpalace.app.presentation.components.RichTextBlock
+import com.mindpalace.app.presentation.editor.AutoSave
+import com.mindpalace.app.presentation.editor.EditorFields
+import com.mindpalace.app.presentation.editor.EditorState
+import com.mindpalace.app.presentation.editor.EditorUnavailable
+import com.mindpalace.app.presentation.editor.SaveStatusRow
 import com.mohamedrejeb.richeditor.model.RichTextState
 import com.mohamedrejeb.richeditor.model.rememberRichTextState
-import io.github.jan.supabase.auth.Auth
-import io.github.jan.supabase.auth.auth
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.serialization.json.Json
 
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -86,27 +79,31 @@ import kotlinx.serialization.json.Json
 fun MindBlogEditorScreen(
     blogId: String,
     onNavigateBack: () -> Unit,
-    viewModel: BlogViewModel = hiltViewModel(),
+    viewModel: BlogEditorViewModel = hiltViewModel(),
     onClickAuthor: (String) -> Unit,
 ) {
-    val blog by viewModel.blog.collectAsState()
-    val coroutineScope = rememberCoroutineScope()
+    LaunchedEffect(blogId) { viewModel.load(blogId) }
+    val editorState by viewModel.state.collectAsState()
+    val deleteError by viewModel.deleteError.collectAsState()
+    val ready = editorState as? EditorState.Ready
+    if (ready == null) {
+        EditorUnavailable(editorState, viewModel::retryLoad, viewModel::resolveConflict, onNavigateBack)
+        return
+    }
+    val blog = ready.meta
+    val saver = ready.saver
+    val isEditor = saver != null
 
     // UI state
-    var title by remember { mutableStateOf("") }
-    var description by remember { mutableStateOf("") }
-    val blocks = remember { mutableStateListOf(RichTextBlock()) }
-    val blockStates = remember { mutableStateMapOf<String, RichTextState>() }
+    val fields = remember(ready) { EditorFields(ready.current) }
+    var title by fields.title
+    var description by fields.description
+    val blocks = fields.blocks
+    val blockStates = fields.blockStates
     val focusRequesters = remember { mutableStateMapOf<String, FocusRequester>() }
     var focusBlockId by remember { mutableStateOf<String?>(null) }
 
-    var saveJob by remember { mutableStateOf<Job?>(null) }
-    var lastSavedState by remember { mutableStateOf("") }
-
-    val auth: Auth = SupabaseClient.client.auth
-    val currentUserId = auth.currentUserOrNull()?.id ?: return
-    val isEditor = blog?.authorId == currentUserId
-
+    if (saver != null) AutoSave(fields, saver)
 
     var sheetState = rememberModalBottomSheetState(
         skipPartiallyExpanded = false,
@@ -116,90 +113,9 @@ fun MindBlogEditorScreen(
     var showDialog by remember { mutableStateOf(false) }
 
     fun onConfirmDelete() {
-        viewModel.deleteBlog(
-            blogId
-        )
-        onNavigateBack()
+        showBottomSheet = false
+        viewModel.delete(onNavigateBack)
     }
-
-    LaunchedEffect(blockStates, title, description) {
-        while (true) {
-            delay(2000L)
-
-            // Construct new content
-            val currentState = Json.encodeToString(
-                MindFragmentJson(
-                title = title, blocks = blocks.map {
-                    BlockJson(it.id, blockStates[it.id]?.toHtml() ?: "")
-                }))
-
-            // Only save if something changed
-            if (currentState != lastSavedState) {
-                lastSavedState = currentState
-                blog?.let {
-                    val updated =
-                        it.copy(title = title, description = description, content = currentState)
-                    val updatedBlog = MindBlog(
-                        updated.id,
-                        updated.authorId,
-                        updated.title,
-                        updated.description,
-                        updated.content,
-                        updated.publishDate,
-                        updated.lastUpdated
-                    )
-                    viewModel.updateBlog(updatedBlog)
-                }
-            }
-        }
-    }
-    fun scheduleAutoSave() {
-        saveJob?.cancel()
-        saveJob = coroutineScope.launch {
-            blog?.let {
-                val content = Json.encodeToString(
-                    MindFragmentJson(
-                        // You can rename this to `MindBlogJson` if needed
-                        blocks = blocks.map {
-                            BlockJson(it.id, blockStates[it.id]?.toHtml() ?: "")
-                        },
-                        title = title,
-                    )
-                )
-                val updated = it.copy(title = title, description = description, content = content)
-                val updatedBlog = MindBlog(
-                    updated.id,
-                    updated.authorId,
-                    updated.title,
-                    updated.description,
-                    updated.content,
-                    updated.publishDate,
-                    updated.lastUpdated
-                )
-                viewModel.updateBlog(updatedBlog)
-            }
-        }
-    }
-
-    LaunchedEffect(blogId) {
-        viewModel.getBlogById(blogId)
-    }
-
-    LaunchedEffect(blog?.id) {
-        blog?.let {
-            // Prevent double-setting if already restored
-            if (title != it.title) title = it.title
-            if (description != it.description) description = it.description
-
-            blocks.clear()
-            val parsed = Json.decodeFromString<MindFragmentJson>(it.content)
-            blocks.addAll(parsed.blocks.map { RichTextBlock(it.id) })
-            parsed.blocks.forEach {
-                blockStates[it.id] = RichTextState().apply { setHtml(it.text) }
-            }
-        }
-    }
-
 
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
@@ -211,7 +127,7 @@ fun MindBlogEditorScreen(
                 title = {
                     TextButton(onClick = {
                         onClickAuthor(
-                            blog?.authorId.toString()
+                            blog.authorId
                         )
                     }) {
                         Row(
@@ -221,11 +137,11 @@ fun MindBlogEditorScreen(
                         ) {
                             Box(modifier = Modifier.size(20.dp)) {
                                 AvatarImage(
-                                    blog?.user?.avatarId.toString()
+                                    blog.user.avatarId
                                 )
                             }
                             Text(
-                                if (isEditor) "You" else blog?.user?.displayName.toString(),
+                                if (isEditor) "You" else blog.user.displayName,
                                 style = MaterialTheme.typography.titleSmall
                             )
 
@@ -264,6 +180,10 @@ fun MindBlogEditorScreen(
                     .fillMaxSize()
             ) {
 
+                if (saver != null) {
+                    item { SaveStatusRow(saver, deleteError) }
+                }
+
                 item {
                     Column(
                         verticalArrangement = Arrangement.spacedBy(5.dp),
@@ -277,7 +197,6 @@ fun MindBlogEditorScreen(
                             value = description,
                             onValueChange = {
                                 description = it
-                                scheduleAutoSave()
                             },
 
                             modifier = Modifier.fillMaxWidth(),
@@ -304,7 +223,6 @@ fun MindBlogEditorScreen(
                         value = title,
                         onValueChange = {
                             title = it
-                            scheduleAutoSave()
                         },
                         modifier = Modifier
                             .fillMaxWidth()
@@ -437,7 +355,7 @@ fun MindBlogEditorScreen(
                                         modifier = Modifier.weight(1f)
                                     )
                                     Text(
-                                        text = formatCustomDateTime(blog?.publishDate ?: "Unknown"),
+                                        text = formatCustomDateTime(blog.publishDate),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.weight(1f)

@@ -1,12 +1,14 @@
 package com.mindpalace.app.data.repository
 
 import com.mindpalace.app.core.SupabaseClient
+import com.mindpalace.app.data.model.WriteReceipt
 import com.mindpalace.app.domain.model.MindFragment
 import com.mindpalace.app.domain.model.MindFragmentSummary
 import com.mindpalace.app.domain.repository.MindFragmentRepository
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
 import java.time.Instant
 import java.util.UUID
@@ -140,7 +142,6 @@ class MindFragmentRepositoryImpl(supabaseClient: SupabaseClient) : MindFragmentR
                 println("Failed to update last_opened_at: $e") // Silent fail
             }
 
-            println("here u go sir: $response")
             Result.success(response)
         } catch (e: Exception) {
             println("Error getting fragments by last opened : $e")
@@ -148,25 +149,25 @@ class MindFragmentRepositoryImpl(supabaseClient: SupabaseClient) : MindFragmentR
         }
     }
 
-    override suspend fun updateFragment(fragment: MindFragment): Result<Unit> {
+    override suspend fun updateFragment(fragment: MindFragment): Result<String> {
         return try {
-            val updatedFragment = fragment.copy(
-                lastUpdatedAt = Instant.now().toString(),
-                lastOpenedAt = Instant.now().toString()
-            )
-
-            supcli.from("mind_fragments")
-                .update(updatedFragment) {
-                    filter {
-                        eq("id", updatedFragment.id)
-                        eq("user_id", updatedFragment.userId)
-                    }
-                }.decodeAs<List<MindFragment>>()
-
-            Result.success(Unit)
-
+            val now = Instant.now().toString()
+            val receipt = supcli.from("mind_fragments").update({
+                set("title", fragment.title)
+                set("content", fragment.content)
+                set("last_updated", now)
+                set("last_opened_at", now)
+            }) {
+                select(Columns.list("id", "last_updated"))
+                filter {
+                    eq("id", fragment.id)
+                    eq("user_id", fragment.userId)
+                }
+            }.decodeSingleOrNull<WriteReceipt>()
+            val version = receipt?.lastUpdated
+                ?: return Result.failure(Exception("The fragment was not found or cannot be changed"))
+            Result.success(version)
         } catch (e: Exception) {
-            println("Error updating fragment: $e")
             Result.failure(e)
         }
     }
@@ -177,15 +178,19 @@ class MindFragmentRepositoryImpl(supabaseClient: SupabaseClient) : MindFragmentR
         fragmentId: String
     ): Result<Unit> {
         return try {
-            supcli.from("mind_fragments").delete {
+            val deleted = supcli.from("mind_fragments").delete {
+                select(Columns.list("id"))
                 filter {
                     eq("user_id", userId)
                     eq("id", fragmentId)
                 }
+            }.decodeList<WriteReceipt>()
+            if (deleted.isEmpty()) {
+                Result.failure(Exception("The fragment was not found or cannot be deleted"))
+            } else {
+                Result.success(Unit)
             }
-            Result.success(Unit)
         } catch (e: Exception) {
-            println("Error deleting fragment: $e")
             Result.failure(e)
         }
     }

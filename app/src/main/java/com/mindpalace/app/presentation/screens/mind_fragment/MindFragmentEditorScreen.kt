@@ -1,6 +1,5 @@
 package com.mindpalace.app.presentation.screens.mind_fragment
 
-import MindFragmentJson
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -43,11 +42,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,116 +59,42 @@ import com.mindpalace.app.core.formatCustomDateTime
 import com.mindpalace.app.presentation.components.BlockComponent
 import com.mindpalace.app.presentation.components.EditingToolbar
 import com.mindpalace.app.presentation.components.RichTextBlock
+import com.mindpalace.app.presentation.editor.AutoSave
+import com.mindpalace.app.presentation.editor.EditorFields
+import com.mindpalace.app.presentation.editor.EditorState
+import com.mindpalace.app.presentation.editor.EditorUnavailable
+import com.mindpalace.app.presentation.editor.SaveStatusRow
 import com.mohamedrejeb.richeditor.model.RichTextState
 import com.mohamedrejeb.richeditor.model.rememberRichTextState
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonArray
-import kotlinx.serialization.json.buildJsonObject
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MindFragmentEditorScreen(
     id: String,
     onNavigateBack: () -> Unit,
-    mindFragmentViewModel: MindFragmentViewModel = hiltViewModel(),
+    viewModel: FragmentEditorViewModel = hiltViewModel(),
 ) {
-    // List of blocks
-    val blocks = remember { mutableStateListOf<RichTextBlock>().apply { add(RichTextBlock()) } }
+    LaunchedEffect(id) { viewModel.load(id) }
+    val editorState by viewModel.state.collectAsState()
+    val deleteError by viewModel.deleteError.collectAsState()
+    val ready = editorState as? EditorState.Ready
+    val saver = ready?.saver
+    if (ready == null || saver == null) {
+        EditorUnavailable(editorState, viewModel::retryLoad, viewModel::resolveConflict, onNavigateBack)
+        return
+    }
+    val fragment = ready.meta
 
-    // Map to store state for each block
-    val blockStates = remember { mutableStateMapOf<String, RichTextState>() }
+    val fields = remember(ready) { EditorFields(ready.current) }
+    var title by fields.title
+    val blocks = fields.blocks
+    val blockStates = fields.blockStates
 
     // Focus management
     val focusRequesters = remember { mutableStateMapOf<String, FocusRequester>() }
     var focusBlockId by remember { mutableStateOf<String?>(null) }
 
-    // Title state
-    var title by remember { mutableStateOf("") }
-    var lastSavedTitle by remember { mutableStateOf("") }
-
-    val fragment by mindFragmentViewModel.fragment.collectAsState()
-
-    var saveJob by remember { mutableStateOf<Job?>(null) }
-    val coroutineScope = rememberCoroutineScope()
-
-    fun onTitleChanged(newTitle: String) {
-        title = newTitle
-        saveJob?.cancel()
-        saveJob = coroutineScope.launch {
-            delay(2000L)
-
-            if (newTitle != lastSavedTitle) {
-                lastSavedTitle = newTitle
-                mindFragmentViewModel.updateFragment(
-                    fragment?.copy(title = newTitle) ?: return@launch
-                )
-            }
-        }
-    }
-
-    LaunchedEffect(id) {
-        mindFragmentViewModel.getFragmentById(id)
-    }
-
-    LaunchedEffect(fragment) {
-        fragment?.let { frag ->
-            title = frag.title
-
-            val parsed = Json.decodeFromString<MindFragmentJson>(frag.content)
-
-            blocks.clear()
-            blocks.addAll(parsed.blocks.map { RichTextBlock(it.id) })
-
-            parsed.blocks.forEachIndexed { index, blockJson ->
-                // Assuming blockStates is a MutableMap<String, RichTextState> or similar
-                blockStates[blockJson.id] = RichTextState().apply {
-                    setHtml(blockJson.text)
-                }
-            }
-
-            // Don't clear blockStates or focusRequesters here; they'll be created in the lazy list
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        var lastSavedContent: String? = null
-
-        while (true) {
-            val blockArray = buildJsonArray {
-                for (block in blocks) {
-                    val state = blockStates[block.id]
-                    add(
-                        buildJsonObject {
-                            put("id", JsonPrimitive(block.id))
-                            put("text", JsonPrimitive(state?.toHtml() ?: ""))
-                        })
-                }
-            }
-
-            val currentJson = buildJsonObject {
-                put("title", JsonPrimitive(title))
-                put("blocks", blockArray)
-            }.toString()
-
-            if (currentJson != lastSavedContent && fragment != null) {
-                lastSavedContent = currentJson
-
-                println("Saving updated note JSON: $currentJson")
-
-                val updatedFragment = fragment!!.copy(
-                    title = title, content = currentJson.toString()
-                )
-
-                mindFragmentViewModel.updateFragment(updatedFragment)
-            }
-
-            delay(500)
-        }
-    }
+    AutoSave(fields, saver)
 
     var sheetState = rememberModalBottomSheetState(
         skipPartiallyExpanded = false,
@@ -181,10 +104,8 @@ fun MindFragmentEditorScreen(
     var showDialog by remember { mutableStateOf(false) }
 
     fun onConfirmDelete() {
-        mindFragmentViewModel.deleteFragment(
-            fragment?.userId ?: "", fragment?.id ?: ""
-        )
-        onNavigateBack()
+        showBottomSheet = false
+        viewModel.delete(onNavigateBack)
     }
 
     Scaffold(topBar = {
@@ -223,11 +144,13 @@ fun MindFragmentEditorScreen(
                 .padding(padding)
                 .fillMaxSize(),
         ) {
+            item { SaveStatusRow(saver, deleteError) }
+
             item {
                 BasicTextField(
                     value = title,
                     onValueChange = { newTitle ->
-                        onTitleChanged(newTitle)
+                        title = newTitle
                     },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -380,7 +303,7 @@ fun MindFragmentEditorScreen(
                                     modifier = Modifier.weight(1f)
                                 )
                                 Text(
-                                    text = formatCustomDateTime(fragment?.createdAt ?: "Unknown"),
+                                    text = formatCustomDateTime(fragment.createdAt),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.weight(1f)
