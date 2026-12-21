@@ -26,7 +26,7 @@ interface MindFragmentRepository {
     suspend fun getFragment(fragmentId: String): Result<MindFragment>
 
     //Update
-    suspend fun updateFragment(fragment: MindFragment): Result<Unit>
+    suspend fun updateFragment(fragment: MindFragment): Result<String>
 
     //Delete
     suspend fun deleteFragment(userId: String, fragmentId: String): Result<Unit>

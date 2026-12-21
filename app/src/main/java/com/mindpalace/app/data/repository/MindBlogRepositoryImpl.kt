@@ -2,6 +2,7 @@ package com.mindpalace.app.data.repository
 
 import android.util.Log
 import com.mindpalace.app.core.SupabaseClient
+import com.mindpalace.app.data.model.WriteReceipt
 import com.mindpalace.app.domain.model.MindBlog
 import com.mindpalace.app.domain.model.MindBlogWithUser
 import com.mindpalace.app.domain.repository.MindBlogRepository
@@ -120,16 +121,23 @@ class MindBlogRepositoryImpl(
         }
     }
 
-    override suspend fun updateBlog(blog: MindBlog): Result<Unit> {
+    override suspend fun updateBlog(blog: MindBlog): Result<String> {
         return try {
-            val updatedBlog = blog.copy(lastUpdated = Instant.now().toString())
-            blogs.update(updatedBlog) {
+            val receipt = blogs.update({
+                set("title", blog.title)
+                set("description", blog.description)
+                set("content", blog.content)
+                set("last_updated", Instant.now().toString())
+            }) {
+                select(Columns.list("id", "last_updated"))
                 filter {
                     eq("id", blog.id)
                     eq("author_id", blog.authorId)
                 }
-            }
-            Result.success(Unit)
+            }.decodeSingleOrNull<WriteReceipt>()
+            val version = receipt?.lastUpdated
+                ?: return Result.failure(Exception("The blog was not found or cannot be changed"))
+            Result.success(version)
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -137,10 +145,15 @@ class MindBlogRepositoryImpl(
 
     override suspend fun deleteBlog(id: String): Result<Unit> {
         return try {
-            blogs.delete {
+            val deleted = blogs.delete {
+                select(Columns.list("id"))
                 filter { eq("id", id) }
+            }.decodeList<WriteReceipt>()
+            if (deleted.isEmpty()) {
+                Result.failure(Exception("The blog was not found or cannot be deleted"))
+            } else {
+                Result.success(Unit)
             }
-            Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
         }

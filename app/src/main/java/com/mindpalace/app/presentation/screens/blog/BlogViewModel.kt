@@ -3,14 +3,11 @@ package com.mindpalace.app.presentation.screens.blog
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.mindpalace.app.domain.model.MindBlog
-import com.mindpalace.app.domain.model.MindBlogWithUser
 import com.mindpalace.app.domain.usecase.mind_blog.MindBlogUseCases
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.util.UUID
 import javax.inject.Inject
@@ -21,9 +18,6 @@ class BlogViewModel @Inject constructor(
 ) : ViewModel() {
     private val _state = MutableStateFlow<BlogState>(BlogState.Idle)
     val state: StateFlow<BlogState> = _state
-
-    private val _blog = MutableStateFlow<MindBlogWithUser?>(null)
-    val blog: StateFlow<MindBlogWithUser?> = _blog.asStateFlow()
 
     fun createMindBlog() {
         val title = ""
@@ -130,50 +124,4 @@ class BlogViewModel @Inject constructor(
             }
         }
     }
-
-    fun getBlogById(id: String) {
-        viewModelScope.launch {
-            _state.value = BlogState.Loading
-
-            val result = mindBlogUseCases.getBlogByIdUseCase(id)
-            result.fold(
-                onSuccess = { blog ->
-                    if (true) {
-                        _state.value = BlogState.SuccessBlog(blog)
-                        _blog.value = blog
-                    } else {
-                        _state.value = BlogState.Error("Blog not found.")
-                    }
-                },
-                onFailure = { exception ->
-                    _state.value = BlogState.Error(exception.message ?: "Unknown error occurred.")
-                }
-            )
-        }
-    }
-
-    fun updateBlog(blog: MindBlog) {
-        viewModelScope.launch {
-            _state.value = BlogState.Loading
-            val result = mindBlogUseCases.updateBlogUseCase(blog)
-            _state.value = if (result.isSuccess) {
-                BlogState.Success(blogId = blog.id)
-            } else {
-                BlogState.Error(result.exceptionOrNull()?.message ?: "Unknown Error")
-            }
-        }
-    }
-
-    fun deleteBlog(id: String) {
-        viewModelScope.launch {
-            _state.value = BlogState.Loading
-            val result = mindBlogUseCases.deleteBlogUseCase(id)
-            _state.value = if (result.isSuccess) {
-                BlogState.Success(blogId = id)
-            } else {
-                BlogState.Error(result.exceptionOrNull()?.message ?: "Unknown Error")
-            }
-        }
-    }
-
 }

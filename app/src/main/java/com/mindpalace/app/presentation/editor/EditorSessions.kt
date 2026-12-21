@@ -1,0 +1,29 @@
+package com.mindpalace.app.presentation.editor
+
+import com.mindpalace.app.domain.editor.DocumentKey
+import com.mindpalace.app.domain.editor.DocumentSaver
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * Keeps one [DocumentSaver] per document for the life of the process, so that a save started on
+ * leaving an editor finishes, and reopening the document does not create a second writer.
+ */
+@Singleton
+class EditorSessions @Inject constructor() {
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val savers = mutableMapOf<DocumentKey, DocumentSaver>()
+
+    fun find(key: DocumentKey): DocumentSaver? = savers[key]
+
+    fun add(key: DocumentKey, saver: DocumentSaver) {
+        savers[key] = saver
+    }
+
+    fun remove(key: DocumentKey) {
+        savers.remove(key)
+    }
+}
