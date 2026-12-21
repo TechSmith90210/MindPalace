@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
@@ -95,7 +96,10 @@ fun RootScreen(
             AnimatedNavHost(
                 navController = bottomNavController,
                 startDestination = "home_screen",
-                modifier = Modifier.padding(it)
+                // Consumed so that the screens' own top bars do not add the system bar space again.
+                modifier = Modifier
+                    .padding(it)
+                    .consumeWindowInsets(it)
             ) {
                 composable("home_screen") {
                     HomeScreen(
