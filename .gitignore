@@ -15,3 +15,6 @@
 local.properties
 keystore.jks
 .kotlin/
+
+# Signing keys
+mindpalace_keystore.jks

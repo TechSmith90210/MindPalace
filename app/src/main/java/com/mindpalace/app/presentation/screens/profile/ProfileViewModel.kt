@@ -2,6 +2,7 @@ package com.mindpalace.app.presentation.screens.profile
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mindpalace.app.domain.model.toPublicProfile
 import com.mindpalace.app.domain.usecase.auth.GetCurrentUserUseCase
 import com.mindpalace.app.domain.usecase.auth.SignOutUserUseCase
 import com.mindpalace.app.domain.usecase.mind_blog.GetUserBlogUseCase
@@ -34,8 +35,10 @@ class ProfileViewModel @Inject constructor(
                 val userBlogs = getUserBlogUseCase.invoke(user?.id ?: "")
                 if (user != null) {
                     _state.value = ProfileState.Success(
-                        profile = user,
-                        blogs = userBlogs.getOrNull() ?: emptyList()
+                        profile = user.toPublicProfile(),
+                        blogs = userBlogs.getOrNull() ?: emptyList(),
+                        joinedAt = user.createdAt,
+                        email = user.email
                     )
                 } else {
                     _state.value = ProfileState.Error("User not found")
@@ -78,7 +81,12 @@ class ProfileViewModel @Inject constructor(
                 val userBlogs = getUserBlogUseCase.invoke(user.getOrNull()?.id ?: "")
 
                 if (user.isSuccess) {
-                    _state.value = ProfileState.Success(profile = user.getOrNull()!!, blogs = userBlogs.getOrNull() ?: emptyList())
+                    val ownAccount = getCurrentUserUseCase.invoke()?.takeIf { it.id == userId }
+                    _state.value = ProfileState.Success(
+                        profile = user.getOrNull()!!,
+                        blogs = userBlogs.getOrNull() ?: emptyList(),
+                        joinedAt = ownAccount?.createdAt
+                    )
                 } else {
                     _state.value = ProfileState.Error(user.exceptionOrNull()?.message ?: "Unknown error")
                 }

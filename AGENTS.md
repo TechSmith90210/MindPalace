@@ -1,0 +1,94 @@
+# AGENTS.md
+
+Guidance for coding agents working in this repository.
+
+## Project
+
+MindPalace is an Android app for personal notes ("fragments") and blog posts ("blogs"). It is a single Gradle module (`:app`) written in Kotlin with Jetpack Compose, Hilt, and Supabase (Auth and Postgrest).
+
+- Package and application ID: `com.mindpalace.app`
+- `minSdk` 31, `compileSdk` and `targetSdk` 35
+- JDK 17 for Gradle, Java 11 bytecode target
+
+## Setup
+
+`local.properties` (ignored by Git) must define:
+
+```properties
+sdk.dir=<path to Android SDK>
+SUPABASE_URL=<project URL>
+SUPABASE_KEY=<publishable key>
+GOOGLE_CLIENT_ID=<Google OAuth server client ID>
+```
+
+The build succeeds when the last three are missing, because they default to empty strings. The resulting app cannot reach Supabase or sign in with Google.
+
+Use only the publishable key. Administrative keys must never appear in the app or in Git.
+
+## Commands
+
+```bash
+./gradlew :app:assembleDebug
+```
+
+```bash
+./gradlew :app:lintDebug
+```
+
+```bash
+./gradlew :app:testDebugUnitTest
+```
+
+There are no test sources yet, so the test task reports `NO-SOURCE`. That is not evidence that behavior is correct. Add unit tests under `app/src/test/java` and instrumented tests under `app/src/androidTest/java`.
+
+## Layout
+
+All paths are under `app/src/main/java/com/mindpalace/app/`.
+
+| Path | Contents |
+| --- | --- |
+| `core/` | Supabase client, time formatting, search highlighting |
+| `data/repository/` | Repository implementations (all Supabase table access) |
+| `data/model/` | `MindFragmentJson`, the stored document format |
+| `domain/model/` | Serializable models mapped to table columns |
+| `domain/repository/` | Repository interfaces |
+| `domain/usecase/` | Use cases, grouped by `auth`, `user`, `mind_blog`, `mind_fragment` |
+| `di/` | Hilt modules for the client, repositories, and use cases |
+| `presentation/` | `MainActivity`, navigation, screens, view models, components, theme |
+
+The intended flow is screen, view model, use case, repository interface, repository implementation. A new use case or repository must be registered in `di/`. Some screens and view models read `SupabaseClient.client.auth` directly; do not add more such calls.
+
+## Architecture notes
+
+- **Two navigation hosts.** `presentation/navigation/MindNavigator.kt` handles splash, onboarding, and authentication. `presentation/screens/root/RootScreen.kt` owns the signed-in navigation and bottom bar. Register signed-in screens in `RootScreen`. The similar routes in `MindNavigator`'s `rootGraph` are not used by the bottom-bar controller.
+- **Tables.** The app uses `users`, `mind_blogs`, and `mind_fragments`. Column names are set with `@SerialName` on the domain models.
+- **Database definitions.** `supabase/migrations/` holds the schema, grants, and row-level security policies, with rollbacks in `supabase/rollback/` and access tests in `supabase/tests/`. Check the live project before assuming a migration has been applied. Client-side filters are not access control.
+- **Document format.** Fragments and blogs store `content` as JSON: `{"title": ..., "blocks": [{"id": ..., "text": <HTML>}]}`. Changes must stay able to read existing documents. `MindFragmentJson.kt` has no package declaration.
+- **Editors.** Save logic currently lives in the editor composables, not the view models.
+
+## Known defects
+
+Do not copy these patterns. The planned fixes are in `docs/IMPLEMENTATION_PLAN.md`.
+
+- Both save paths in `BlogEditorScreen.kt` construct `MindBlog` positionally and swap title and description. The declared order is `id, authorId, description, title, content, publishDate, lastUpdated`. Always use named arguments.
+- Editors mark content as saved before the server confirms it. The fragment editor has two competing writers.
+- `SignOutUserUseCase` and `ProfileViewModel.updateProfile` ignore returned failures.
+- Repository `now` timestamps are captured once, when the repository is created.
+- Document content and user profiles are written to device logs.
+- The Search screen has an input field but performs no search.
+
+## Working rules
+
+- Follow `docs/IMPLEMENTATION_PLAN.md` for planned work. Implement one phase at a time and complete its acceptance checks before starting the next.
+- The `users` table holds private fields (email, sign-in metadata). Read it only for the signed-in owner. Use the `public_profiles` view and the `PublicProfile` model for anyone else.
+- Do not log document content, email addresses, profile objects, or tokens.
+- Report repository failures to the user. Do not turn a failed request into an empty or successful state.
+- Use dedicated test accounts and records. The configured Supabase project is a live service.
+- Library versions belong in `gradle/libs.versions.toml`. Supabase, Ktor, and credential libraries are still declared inline in `app/build.gradle.kts`.
+- Kotlin code style is `official`.
+
+## Before committing
+
+- `mindpalace_keystore.jks` is the signing keystore in the repository root. It is listed in `.gitignore`; never force-add it. Stage files by name rather than with `git add -A` or `git add .`.
+- Do not commit build outputs under `app/release/`.
+- `gradle.properties` may contain a machine-specific `org.gradle.java.home` line. Do not commit that line.
