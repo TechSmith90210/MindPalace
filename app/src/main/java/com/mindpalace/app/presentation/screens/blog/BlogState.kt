@@ -7,8 +7,6 @@ sealed class BlogState {
     object Idle : BlogState()
     object Loading : BlogState()
 
-    data class Success(val blogId: String? = null) : BlogState()
-
     data class SuccessList(
         val latestBlogs: List<MindBlogWithUser>? = emptyList(),
         val allBlogs: List<MindBlogWithUser>? = emptyList(),
@@ -16,4 +14,9 @@ sealed class BlogState {
     ) : BlogState()
 
     data class Error(val message: String) : BlogState()
+}
+
+sealed interface BlogEvent {
+    data class Created(val id: String) : BlogEvent
+    data class Failed(val message: String) : BlogEvent
 }

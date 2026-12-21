@@ -16,6 +16,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.mindpalace.app.R
 import com.mindpalace.app.presentation.components.AppTextField
 import com.mindpalace.app.presentation.components.AvatarImage
+import com.mindpalace.app.presentation.components.ErrorState
+import com.mindpalace.app.presentation.screens.profile.ProfileAction
 import com.mindpalace.app.presentation.components.LoadingScreen
 import com.mindpalace.app.presentation.screens.profile.ProfileState
 import com.mindpalace.app.presentation.screens.profile.ProfileViewModel
@@ -27,38 +29,30 @@ fun EditProfileScreen(
     onBackClick: () -> Unit
 ) {
     val state by profileViewModel.state.collectAsState()
-    var isUpdating by remember { mutableStateOf(false) }
+    val action by profileViewModel.action.collectAsState()
+    val isUpdating = action == ProfileAction.Working
+    val context = LocalContext.current
+
+    // A failed save leaves the form as typed.
+    LaunchedEffect(action) {
+        val message = when (val current = action) {
+            ProfileAction.Updated -> "Profile updated!"
+            is ProfileAction.Failed -> current.message
+            else -> return@LaunchedEffect
+        }
+        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+        profileViewModel.actionHandled()
+        if (message == "Profile updated!") profileViewModel.fetchCurrentUser()
+    }
 
     LaunchedEffect(Unit) { profileViewModel.fetchCurrentUser() }
 
     when (state) {
         is ProfileState.Loading -> LoadingScreen()
-        is ProfileState.Error -> {
-            val error = (state as ProfileState.Error).message
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(text = error)
-            }
-        }
-
-        is ProfileState.ProfileUpdated -> {
-            val context = LocalContext.current
-
-            LaunchedEffect(Unit) {
-                Toast.makeText(context, "Profile updated!", Toast.LENGTH_SHORT).show()
-                profileViewModel.fetchCurrentUser() // Refresh to return to Success state
-            }
-
-            // Optional: Show a loading indicator or just wait for fetch
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                CircularProgressIndicator()
-            }
-        }
+        is ProfileState.Error -> ErrorState(
+            message = (state as ProfileState.Error).message,
+            onRetry = { profileViewModel.fetchCurrentUser() }
+        )
 
         is ProfileState.Success -> {
             val user = (state as ProfileState.Success).profile
@@ -82,13 +76,11 @@ fun EditProfileScreen(
                 }
 
                 displayNameError = null
-                isUpdating = true
                 profileViewModel.updateProfile(
                     avatarId = randomSeed,
                     displayName = displayName.value.trim(),
                     bio = bio.value.trim()
                 )
-                isUpdating = false
             }
 
 

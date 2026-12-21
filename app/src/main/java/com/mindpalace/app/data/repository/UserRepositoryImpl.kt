@@ -72,18 +72,19 @@ class UserRepositoryImpl(private val supabaseClient: SupabaseClient) : UserRepos
     override suspend fun updateProfile(
         avatarId: String, displayName: String, bio: String?
     ): Result<Unit> {
-        val uid = supabaseClient.client.auth.currentUserOrNull()?.id
         return try {
+            val uid = supabaseClient.client.auth.currentUserOrNull()?.id ?: error("Not signed in")
             supabaseClient.client.from("users").update(
                 {
                     User::avatarId setTo avatarId
                     User::displayName setTo displayName
                     User::bio setTo bio
                 }) {
+                select()
                 filter {
                     User::id eq uid
                 }
-            }
+            }.decodeSingle<User>()
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)

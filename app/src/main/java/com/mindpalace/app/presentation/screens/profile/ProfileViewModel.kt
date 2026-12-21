@@ -9,6 +9,7 @@ import com.mindpalace.app.domain.usecase.mind_blog.GetUserBlogUseCase
 import com.mindpalace.app.domain.usecase.user.GetUserProfileUseCase
 import com.mindpalace.app.domain.usecase.user.UpdateUserProfileUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -25,78 +26,59 @@ class ProfileViewModel @Inject constructor(
     private val _state = MutableStateFlow<ProfileState>(ProfileState.Idle)
     val state: StateFlow<ProfileState> = _state
 
-    fun fetchCurrentUser(
-    ) {
+    private val _action = MutableStateFlow<ProfileAction>(ProfileAction.Idle)
+    val action: StateFlow<ProfileAction> = _action
+
+    fun fetchCurrentUser() = load {
+        val user = getCurrentUserUseCase.invoke() ?: error("No signed-in user")
+        ProfileState.Success(
+            profile = user.toPublicProfile(),
+            blogs = getUserBlogUseCase.invoke(user.id).getOrThrow(),
+            joinedAt = user.createdAt,
+            email = user.email
+        )
+    }
+
+    fun getUserProfile(userId: String) = load {
+        val profile = getUserProfileUseCase.invoke(userId).getOrThrow()
+        val blogs = getUserBlogUseCase.invoke(userId).getOrThrow()
+        // Only used for the join date, so its failure does not block the profile.
+        val own = runCatching { getCurrentUserUseCase.invoke() }.getOrNull()
+            ?.takeIf { it.id == userId }
+        ProfileState.Success(profile = profile, blogs = blogs, joinedAt = own?.createdAt)
+    }
+
+    private fun load(block: suspend () -> ProfileState) {
         viewModelScope.launch {
             _state.value = ProfileState.Loading
-
-            try {
-                val user = getCurrentUserUseCase.invoke()
-                val userBlogs = getUserBlogUseCase.invoke(user?.id ?: "")
-                if (user != null) {
-                    _state.value = ProfileState.Success(
-                        profile = user.toPublicProfile(),
-                        blogs = userBlogs.getOrNull() ?: emptyList(),
-                        joinedAt = user.createdAt,
-                        email = user.email
-                    )
-                } else {
-                    _state.value = ProfileState.Error("User not found")
-                }
+            _state.value = try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                _state.value = ProfileState.Error(e.message ?: "Unknown error")
+                ProfileState.Error("Could not load the profile. Check your connection.")
             }
         }
     }
 
     fun signOut() {
         viewModelScope.launch {
-            _state.value = ProfileState.Loading
-            try {
-                signOutUserUseCase.execute()
-                _state.value = ProfileState.SignedOut
-            } catch (e: Exception) {
-                _state.value = ProfileState.Error(e.message ?: "Unknown error")
-            }
+            _action.value = ProfileAction.Working
+            _action.value = signOutUserUseCase.execute().toProfileAction(
+                ProfileAction.SignedOut, "Could not sign out. Check your connection."
+            )
         }
     }
 
     fun updateProfile(avatarId: String, displayName: String, bio: String?) {
         viewModelScope.launch {
-            _state.value = ProfileState.Loading
-            try {
-                updateUserProfileUseCase.execute(avatarId, displayName, bio)
-                _state.value = ProfileState.ProfileUpdated
-            } catch (e: Exception) {
-                _state.value = ProfileState.Error(e.message ?: "Unknown error")
-            }
+            _action.value = ProfileAction.Working
+            _action.value = updateUserProfileUseCase.execute(avatarId, displayName, bio)
+                .toProfileAction(ProfileAction.Updated, "Could not update your profile. Try again.")
         }
     }
 
-    fun getUserProfile(userId: String) {
-        viewModelScope.launch {
-            _state.value = ProfileState.Loading
-            try {
-                val user = getUserProfileUseCase.invoke(userId)
-                val userBlogs = getUserBlogUseCase.invoke(user.getOrNull()?.id ?: "")
-
-                if (user.isSuccess) {
-                    val ownAccount = getCurrentUserUseCase.invoke()?.takeIf { it.id == userId }
-                    _state.value = ProfileState.Success(
-                        profile = user.getOrNull()!!,
-                        blogs = userBlogs.getOrNull() ?: emptyList(),
-                        joinedAt = ownAccount?.createdAt
-                    )
-                } else {
-                    _state.value = ProfileState.Error(user.exceptionOrNull()?.message ?: "Unknown error")
-                }
-                } catch (e: Exception) {
-                _state.value = ProfileState.Error(e.message ?: "Unknown error")
-            }
-        }
+    fun actionHandled() {
+        _action.value = ProfileAction.Idle
     }
-//    fun resetState() {
-//        _state.value = ProfileState.Loading
-//    }
-
 }

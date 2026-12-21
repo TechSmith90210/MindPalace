@@ -17,10 +17,10 @@ class MindFragmentRepositoryImpl(supabaseClient: SupabaseClient) : MindFragmentR
 
     private val auth: Auth = supabaseClient.client.auth
     private val supcli = supabaseClient.client
-    private val now = Instant.now().toString()
 
     override suspend fun createFragment(): Result<String> {
         return try {
+            val now = Instant.now().toString()
             val title = ""
             val defaultContent = """
         {
@@ -50,7 +50,6 @@ class MindFragmentRepositoryImpl(supabaseClient: SupabaseClient) : MindFragmentR
 
             Result.success(fragmentToInsert.id)
         } catch (e: Exception) {
-            println("Error creating fragment: $e")
             Result.failure(e)
         }
     }
@@ -71,7 +70,6 @@ class MindFragmentRepositoryImpl(supabaseClient: SupabaseClient) : MindFragmentR
             }.decodeAs<List<MindFragmentSummary>>()
             Result.success(response)
         } catch (e: Exception) {
-            println("Error getting fragments by last opened : $e")
             Result.failure(e)
         }
     }
@@ -91,7 +89,6 @@ class MindFragmentRepositoryImpl(supabaseClient: SupabaseClient) : MindFragmentR
             }.decodeAs<List<MindFragmentSummary>>()
             Result.success(response)
         } catch (e: Exception) {
-            println("Error getting fragments by last opened : $e")
             Result.failure(e)
         }
     }
@@ -106,7 +103,6 @@ class MindFragmentRepositoryImpl(supabaseClient: SupabaseClient) : MindFragmentR
             }.decodeAs<List<MindFragmentSummary>>()
             Result.success(response)
         } catch (e: Exception) {
-            println("Error getting fragments by last opened : $e")
             Result.failure(e)
         }
     }
@@ -129,7 +125,7 @@ class MindFragmentRepositoryImpl(supabaseClient: SupabaseClient) : MindFragmentR
             try {
                 supcli.from("mind_fragments").update(
                     {
-                        set("last_opened_at", now)
+                        set("last_opened_at", Instant.now().toString())
                     }
                 )
                 {
@@ -139,12 +135,11 @@ class MindFragmentRepositoryImpl(supabaseClient: SupabaseClient) : MindFragmentR
                     }
                 }
             } catch (e: Exception) {
-                println("Failed to update last_opened_at: $e") // Silent fail
+                // Opening still works; only the recent order is not updated.
             }
 
             Result.success(response)
         } catch (e: Exception) {
-            println("Error getting fragments by last opened : $e")
             Result.failure(e)
         }
     }

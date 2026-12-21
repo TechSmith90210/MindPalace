@@ -1,6 +1,5 @@
 package com.mindpalace.app.data.repository
 
-import android.util.Log
 import com.mindpalace.app.core.SupabaseClient
 import com.mindpalace.app.data.model.WriteReceipt
 import com.mindpalace.app.domain.model.MindBlog
@@ -20,7 +19,6 @@ class MindBlogRepositoryImpl(
 
     private val auth: Auth = supabaseClient.client.auth
     private val blogs = supabaseClient.client.from("mind_blogs")
-    private val now = Instant.now().toString()
 
     override suspend fun createBlog(
         title: String,
@@ -31,6 +29,7 @@ class MindBlogRepositoryImpl(
             val currentUserId =
                 auth.currentUserOrNull()?.id ?: return Result.failure(Exception("User is null"))
 
+            val now = Instant.now().toString()
             val blog = MindBlog(
                 id = UUID.randomUUID().toString(),
                 authorId = currentUserId,
@@ -44,7 +43,6 @@ class MindBlogRepositoryImpl(
             blogs.insert(blog)
             Result.success(blog.id)
         } catch (e: Exception) {
-            println("Error creating blog: $e")
             Result.failure(e)
         }
     }
@@ -61,9 +59,6 @@ class MindBlogRepositoryImpl(
             ) {
                 order("publish_date", Order.DESCENDING)
             }.decodeList<MindBlogWithUser>().shuffled()
-//            Log.d(
-//                "MindBlogRepositoryImpl", "getAllBlogs: $allBlogs"
-//            )
             Result.success(allBlogs)
         } catch (e: Exception) {
             Result.failure(e)
@@ -83,9 +78,6 @@ class MindBlogRepositoryImpl(
                 order("publish_date", Order.DESCENDING)
                 limit(5)
             }.decodeList<MindBlogWithUser>()
-            Log.d(
-                "MindBlogRepositoryImpl", "getLatestBlogs: $latestBlogs"
-            )
             Result.success(latestBlogs)
         } catch (e: Exception) {
             Result.failure(e)

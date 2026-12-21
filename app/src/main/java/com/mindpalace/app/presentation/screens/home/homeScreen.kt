@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.mindpalace.app.R
 import com.mindpalace.app.core.SupabaseClient
+import com.mindpalace.app.presentation.components.ErrorState
 import com.mindpalace.app.presentation.components.LoadingScreen
 import com.mindpalace.app.presentation.components.RecentNotesCard
 import com.mindpalace.app.presentation.screens.mind_fragment.MindFragmentState
@@ -76,15 +77,18 @@ fun HomeScreen(
             LoadingScreen()
         }
 
-        is MindFragmentState.Error -> {
-            Text(text = "Error: ${(state as MindFragmentState.Error).message}")
-        }
+        is MindFragmentState.Error -> ErrorState(
+            message = (state as MindFragmentState.Error).message,
+            onRetry = {
+                mindFragmentViewModel.loadFragments(auth.currentUserOrNull()?.id.toString())
+            }
+        )
 
         is MindFragmentState.SuccessList -> {
             val createdFragments = (state as MindFragmentState.SuccessList).createdList
             val recentFragments = (state as MindFragmentState.SuccessList).lastOpenedList
 
-            if (createdFragments.isNullOrEmpty()) {
+            if (createdFragments.isEmpty()) {
                 // Show this screen *before* rendering the Scaffold
                 Column(
                     modifier = Modifier
@@ -198,11 +202,11 @@ fun HomeScreen(
                             horizontalArrangement = Arrangement.spacedBy(13.dp)
                         ) {
                             item { Spacer(modifier = Modifier.width(0.dp)) }
-                            items(count = recentFragments?.size ?: 0) { index ->
-                                val item = recentFragments?.get(index)
+                            items(count = recentFragments.size) { index ->
+                                val item = recentFragments[index]
                                 RecentNotesCard(
-                                    title = item?.title.toString(),
-                                    onClick = { onFragmentClick(item?.id.toString()) })
+                                    title = item.title,
+                                    onClick = { onFragmentClick(item.id) })
                             }
                             item { Spacer(modifier = Modifier.width(0.dp)) }
                         }
@@ -221,12 +225,6 @@ fun HomeScreen(
                                 color = MaterialTheme.colorScheme.secondary
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.more_line),
-                                    contentDescription = "more",
-                                    modifier = Modifier
-                                        .size(20.dp)
-                                        .clickable { println("Hello u clicked me") })
                                 Icon(
                                     painter = painterResource(id = R.drawable.add_fill),
                                     contentDescription = "add page",

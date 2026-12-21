@@ -21,7 +21,7 @@ SUPABASE_KEY=<publishable key>
 GOOGLE_CLIENT_ID=<Google OAuth server client ID>
 ```
 
-The build succeeds when the last three are missing, because they default to empty strings. The resulting app cannot reach Supabase or sign in with Google.
+The build fails when `SUPABASE_URL` or `SUPABASE_KEY` is missing. It succeeds without `GOOGLE_CLIENT_ID`, but Google sign-in then does not work.
 
 Use only the publishable key. Administrative keys must never appear in the app or in Git.
 
@@ -52,6 +52,7 @@ All paths are under `app/src/main/java/com/mindpalace/app/`.
 | `data/repository/` | Repository implementations (all Supabase table access) |
 | `data/model/` | `MindFragmentJson`, the stored document format |
 | `domain/auth/` | Sign-up outcome, onboarding destination rule, error messages, fallback usernames |
+| `domain/search/` | Title and description matching for the Search tab |
 | `domain/editor/` | Save pipeline (`DocumentSaver`), draft reconciliation, content encoding |
 | `domain/model/` | Serializable models mapped to table columns |
 | `domain/repository/` | Repository interfaces |
@@ -65,6 +66,7 @@ The intended flow is screen, view model, use case, repository interface, reposit
 
 - **Two navigation hosts.** `presentation/navigation/MindNavigator.kt` handles splash, onboarding, and authentication. `presentation/screens/root/RootScreen.kt` owns the signed-in navigation and bottom bar. Register signed-in screens in `RootScreen`. The similar routes in `MindNavigator`'s `rootGraph` are not used by the bottom-bar controller.
 - **Accounts.** A database trigger creates the `users` row for each new account. `users.onboarding_completed` alone decides between onboarding and home, through `User.destination()`. Show errors through `authErrorMessage`; raw Supabase messages include request details.
+- **Failures.** A failed request is shown with `ErrorState` and Retry, never as an empty list. One-off outcomes (created, saved, signed out, failed) are events or actions, separate from screen content.
 - **Tables.** The app uses `users`, `mind_blogs`, and `mind_fragments`. Column names are set with `@SerialName` on the domain models.
 - **Database definitions.** `supabase/migrations/` holds the schema, grants, and row-level security policies, with rollbacks in `supabase/rollback/` and access tests in `supabase/tests/`. Check the live project before assuming a migration has been applied. Client-side filters are not access control.
 - **Document format.** Fragments and blogs store `content` as JSON: `{"title": ..., "blocks": [{"id": ..., "text": <HTML>}]}`. Changes must stay able to read existing documents. `MindFragmentJson.kt` has no package declaration.
@@ -77,10 +79,7 @@ Do not copy these patterns. The planned fixes are in `docs/IMPLEMENTATION_PLAN.m
 
 - Some existing blogs have title and description swapped by an earlier bug. Always construct `MindBlog` with named arguments.
 - A save retried within the same app session does not check whether the server copy changed elsewhere.
-- `SignOutUserUseCase` and `ProfileViewModel.updateProfile` ignore returned failures.
-- Repository `now` timestamps are captured once, when the repository is created.
-- Document content and user profiles are written to device logs.
-- The Search screen has an input field but performs no search.
+- Search matches titles and blog descriptions only, and loads every note and blog to do it.
 
 ## Working rules
 

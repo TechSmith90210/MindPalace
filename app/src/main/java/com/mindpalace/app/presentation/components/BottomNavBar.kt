@@ -87,12 +87,12 @@ fun bottomNavItems(currentUserId: String) : List<BottomNavItem> = listOf(
         unselectedIcon = R.drawable.home_line,
         selectedIcon = R.drawable.home_fill
     ),
-//    BottomNavItem(
-//        title = "Search",
-//        route = "search_screen",
-//        unselectedIcon = R.drawable.search_line,
-//        selectedIcon = R.drawable.search_fill
-//    ),
+    BottomNavItem(
+        title = "Search",
+        route = "search_screen",
+        unselectedIcon = R.drawable.search_line,
+        selectedIcon = R.drawable.search_fill
+    ),
     BottomNavItem(
         title = "Blogs",
         route = "blogs_screen",

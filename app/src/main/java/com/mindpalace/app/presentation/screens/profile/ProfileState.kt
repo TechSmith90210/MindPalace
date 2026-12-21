@@ -13,8 +13,17 @@ sealed class ProfileState {
         val joinedAt: String? = null,
         val email: String? = null
     ) : ProfileState()
-    object SignedOut: ProfileState()
-    object ProfileUpdated: ProfileState()
-
     data class Error(val message: String) : ProfileState()
 }
+
+/** Outcome of signing out or saving the profile, kept apart from what the screen is showing. */
+sealed interface ProfileAction {
+    data object Idle : ProfileAction
+    data object Working : ProfileAction
+    data object SignedOut : ProfileAction
+    data object Updated : ProfileAction
+    data class Failed(val message: String) : ProfileAction
+}
+
+fun Result<Unit>.toProfileAction(done: ProfileAction, failure: String): ProfileAction =
+    if (isSuccess) done else ProfileAction.Failed(failure)

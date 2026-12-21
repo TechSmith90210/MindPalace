@@ -11,9 +11,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import android.widget.Toast
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import com.mindpalace.app.presentation.screens.blog.BlogEvent
+import com.mindpalace.app.presentation.screens.mind_fragment.FragmentEvent
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -23,12 +26,10 @@ import com.mindpalace.app.core.SupabaseClient
 import com.mindpalace.app.presentation.components.BottomNavBar
 import com.mindpalace.app.presentation.screens.all_fragments.AllFragmentsScreen
 import com.mindpalace.app.presentation.screens.blog.BlogScreen
-import com.mindpalace.app.presentation.screens.blog.BlogState
 import com.mindpalace.app.presentation.screens.blog.BlogViewModel
 import com.mindpalace.app.presentation.screens.blog.MindBlogEditorScreen
 import com.mindpalace.app.presentation.screens.home.HomeScreen
 import com.mindpalace.app.presentation.screens.mind_fragment.MindFragmentEditorScreen
-import com.mindpalace.app.presentation.screens.mind_fragment.MindFragmentState
 import com.mindpalace.app.presentation.screens.mind_fragment.MindFragmentViewModel
 import com.mindpalace.app.presentation.screens.profile.ProfileScreen
 import com.mindpalace.app.presentation.screens.profile.ProfileViewModel
@@ -43,26 +44,32 @@ fun RootScreen(
 ) {
 
     val mindFragmentViewModel: MindFragmentViewModel = hiltViewModel()
-    val state by mindFragmentViewModel.state.collectAsState()
     val bottomNavController = rememberNavController()
     val currentUserId = SupabaseClient.client.auth.currentUserOrNull()?.id
+    val mindBlogViewModel: BlogViewModel = hiltViewModel()
+    val context = LocalContext.current
 
-    LaunchedEffect(state) {
-        if (state is MindFragmentState.Success) {
-            val fragmentId = (state as MindFragmentState.Success).fragmentId
-            bottomNavController.navigate("mind_fragment_editor/$fragmentId")
-            mindFragmentViewModel.resetState()
+    LaunchedEffect(Unit) {
+        mindFragmentViewModel.events.collect { event ->
+            when (event) {
+                is FragmentEvent.Created ->
+                    bottomNavController.navigate("mind_fragment_editor/${event.id}")
+
+                is FragmentEvent.Failed ->
+                    Toast.makeText(context, event.message, Toast.LENGTH_LONG).show()
+            }
         }
     }
 
-    val mindBlogViewModel: BlogViewModel = hiltViewModel()
-    val state1 by mindBlogViewModel.state.collectAsState()
+    LaunchedEffect(Unit) {
+        mindBlogViewModel.events.collect { event ->
+            when (event) {
+                is BlogEvent.Created ->
+                    bottomNavController.navigate("mind_blog_editor/${event.id}")
 
-    LaunchedEffect(state1) {
-        if (state1 is BlogState.Success) {
-            val blogId = (state1 as BlogState.Success).blogId
-            bottomNavController.navigate("mind_blog_editor/$blogId")
-            mindBlogViewModel.resetState()
+                is BlogEvent.Failed ->
+                    Toast.makeText(context, event.message, Toast.LENGTH_LONG).show()
+            }
         }
     }
 
@@ -103,7 +110,16 @@ fun RootScreen(
                         }
                     )
                 }
-                composable("search_screen") { SearchScreen(Modifier) }
+                composable("search_screen") {
+                    SearchScreen(
+                        onOpenNote = { id ->
+                            bottomNavController.navigate("mind_fragment_editor/$id")
+                        },
+                        onOpenBlog = { id ->
+                            bottomNavController.navigate("mind_blog_editor/$id")
+                        }
+                    )
+                }
                 composable("blogs_screen") {
                     BlogScreen(
                         Modifier,

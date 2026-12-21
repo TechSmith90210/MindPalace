@@ -65,6 +65,21 @@ android {
     }
 }
 
+// Without these the app builds but cannot reach Supabase, so fail early instead.
+val missingConfig = listOf("SUPABASE_URL", "SUPABASE_KEY")
+    .filter { localProperties.getProperty(it).isNullOrBlank() }
+
+tasks.matching { it.name == "preBuild" }.configureEach {
+    val missing = missingConfig
+    doFirst {
+        if (missing.isNotEmpty()) {
+            throw GradleException(
+                "Missing in local.properties: ${missing.joinToString()}. See AGENTS.md."
+            )
+        }
+    }
+}
+
 dependencies {
 
     implementation(libs.androidx.core.splashscreen)
