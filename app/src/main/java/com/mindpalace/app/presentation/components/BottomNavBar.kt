@@ -1,7 +1,6 @@
 package com.mindpalace.app.presentation.components
 
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -29,7 +28,6 @@ fun BottomNavBar(
     NavigationBar(
         containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.98f),
         modifier = Modifier
-            .height(120.dp)
             .border(
                 0.1.dp,
                 MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.32f),
