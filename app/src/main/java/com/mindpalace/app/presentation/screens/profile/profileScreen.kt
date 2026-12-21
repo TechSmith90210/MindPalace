@@ -41,7 +41,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import com.mindpalace.app.presentation.components.ErrorState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,8 +73,23 @@ fun ProfileScreen(
     var showDialog by remember { mutableStateOf(false) }
     val state by profileViewModel.state.collectAsState()
 
+    val action by profileViewModel.action.collectAsState()
+    val context = LocalContext.current
+
     LaunchedEffect(Unit) {
         profileViewModel.getUserProfile(userId.toString())
+    }
+
+    LaunchedEffect(action) {
+        when (val current = action) {
+            ProfileAction.SignedOut -> onSignOut()
+            is ProfileAction.Failed -> {
+                Toast.makeText(context, current.message, Toast.LENGTH_LONG).show()
+                profileViewModel.actionHandled()
+            }
+
+            else -> Unit
+        }
     }
 
 
@@ -81,10 +99,6 @@ fun ProfileScreen(
 
     when (state) {
         is ProfileState.Loading -> LoadingScreen()
-        is ProfileState.SignedOut -> {
-            onSignOut()
-        }
-
         is ProfileState.Success -> {
             val user = (state as ProfileState.Success).profile
             val blogs = (state as ProfileState.Success).blogs
@@ -387,10 +401,10 @@ fun ProfileScreen(
             })
         }
 
-        is ProfileState.Error -> {
-            val error = (state as ProfileState.Error).message
-            println(error)
-        }
+        is ProfileState.Error -> ErrorState(
+            message = (state as ProfileState.Error).message,
+            onRetry = { profileViewModel.getUserProfile(userId.toString()) }
+        )
 
         else -> {}
     }

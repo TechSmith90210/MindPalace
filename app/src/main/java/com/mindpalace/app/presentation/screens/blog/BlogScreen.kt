@@ -38,6 +38,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.mindpalace.app.R
 import com.mindpalace.app.presentation.components.AvatarImage
 import com.mindpalace.app.presentation.components.BlogCard
+import com.mindpalace.app.presentation.components.ErrorState
 import com.mindpalace.app.presentation.components.LoadingScreen
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -60,7 +61,10 @@ fun BlogScreen(
         }
 
         is BlogState.Error -> {
-            Text(text = "Error: ${(state as BlogState.Error).message}")
+            ErrorState(
+                message = (state as BlogState.Error).message,
+                onRetry = { blogViewModel.loadBlogs() }
+            )
         }
 
         is BlogState.SuccessList -> {
