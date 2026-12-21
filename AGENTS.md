@@ -71,6 +71,7 @@ The intended flow is screen, view model, use case, repository interface, reposit
 - **Database definitions.** `supabase/migrations/` holds the schema, grants, and row-level security policies, with rollbacks in `supabase/rollback/` and access tests in `supabase/tests/`. Check the live project before assuming a migration has been applied. Client-side filters are not access control.
 - **Document format.** Fragments and blogs store `content` as JSON: `{"title": ..., "blocks": [{"id": ..., "text": <HTML>}]}`. Changes must stay able to read existing documents. `MindFragmentJson.kt` has no package declaration.
 - **Editors.** `DocumentSaver` is the only writer for a fragment or blog. Editor view models load documents and `EditorSessions` keeps one saver per account and document. Screens report edits through `AutoSave` and must not call update use cases themselves. Read-only documents get no saver.
+- **New documents.** Opening a new fragment or blog saves nothing. `EditorSessions.newDocumentId()` supplies the ID and `DocumentSaver` creates the row on the first text. If that fails, the draft is kept with `NEW_FRAGMENT` or `NEW_BLOG` as its base version. Call `UnsentDocuments.send()` before loading a list, because no list shows those drafts.
 - **Writes.** Updates and deletes select the affected row and treat zero rows as a failure.
 
 ## Known defects

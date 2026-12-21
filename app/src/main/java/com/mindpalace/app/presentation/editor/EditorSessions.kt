@@ -5,6 +5,7 @@ import com.mindpalace.app.domain.editor.DocumentSaver
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -22,6 +23,17 @@ class EditorSessions @Inject constructor() {
     fun add(key: DocumentKey, saver: DocumentSaver) {
         savers[key] = saver
     }
+
+    private val unopened = mutableSetOf<String>()
+
+    /** An id for a document that exists only on this device until something is written in it. */
+    fun newDocumentId(): String = UUID.randomUUID().toString().also { unopened += it }
+
+    /** True once for each id from [newDocumentId]. */
+    fun takeNew(id: String): Boolean = unopened.remove(id)
+
+    /** Savers of documents that the server does not have yet. */
+    fun uncreated(): List<DocumentSaver> = savers.values.filter { it.isNew }
 
     fun remove(key: DocumentKey) {
         savers.remove(key)

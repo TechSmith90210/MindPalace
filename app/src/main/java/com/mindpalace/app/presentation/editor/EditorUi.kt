@@ -97,6 +97,7 @@ fun SaveStatusRow(saver: DocumentSaver, deleteError: String?) {
             val failed = status is SaveStatus.Failed
             Text(
                 text = when (status) {
+                    SaveStatus.Empty -> "Nothing to save yet"
                     SaveStatus.Saved -> "Saved"
                     SaveStatus.Pending -> "Unsaved changes"
                     SaveStatus.Saving -> "Saving…"

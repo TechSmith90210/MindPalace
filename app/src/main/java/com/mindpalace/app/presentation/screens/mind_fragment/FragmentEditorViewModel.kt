@@ -3,7 +3,9 @@ package com.mindpalace.app.presentation.screens.mind_fragment
 import com.mindpalace.app.core.SupabaseClient
 import com.mindpalace.app.domain.editor.DocumentSnapshot
 import com.mindpalace.app.domain.editor.DraftStore
+import com.mindpalace.app.domain.editor.NEW_FRAGMENT
 import com.mindpalace.app.domain.model.MindFragment
+import com.mindpalace.app.domain.model.newMindFragment
 import com.mindpalace.app.domain.usecase.mind_fragment.MindFragmentUseCases
 import com.mindpalace.app.presentation.editor.DocumentEditorViewModel
 import com.mindpalace.app.presentation.editor.EditorSessions
@@ -28,6 +30,13 @@ class FragmentEditorViewModel @Inject constructor(
                 canEdit = true
             )
         }
+
+    override val newVersion = NEW_FRAGMENT
+
+    override suspend fun newMeta(id: String, accountId: String) = newMindFragment(id, accountId)
+
+    override suspend fun create(meta: MindFragment, snapshot: DocumentSnapshot) =
+        useCases.createFragment(meta.copy(title = snapshot.title, content = snapshot.content))
 
     override suspend fun write(meta: MindFragment, snapshot: DocumentSnapshot) =
         useCases.updateFragment(meta.copy(title = snapshot.title, content = snapshot.content))

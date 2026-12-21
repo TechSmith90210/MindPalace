@@ -15,8 +15,3 @@ sealed class BlogState {
 
     data class Error(val message: String) : BlogState()
 }
-
-sealed interface BlogEvent {
-    data class Created(val id: String) : BlogEvent
-    data class Failed(val message: String) : BlogEvent
-}

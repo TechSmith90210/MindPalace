@@ -11,44 +11,21 @@ import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
 import java.time.Instant
-import java.util.UUID
 
 class MindFragmentRepositoryImpl(supabaseClient: SupabaseClient) : MindFragmentRepository {
 
     private val auth: Auth = supabaseClient.client.auth
     private val supcli = supabaseClient.client
 
-    override suspend fun createFragment(): Result<String> {
+    // An upsert, so that repeating a create whose reply was lost does not fail.
+    override suspend fun createFragment(fragment: MindFragment): Result<String> {
         return try {
-            val now = Instant.now().toString()
-            val title = ""
-            val defaultContent = """
-        {
-          "title": "",
-          "blocks": [
-            {
-              "id": "${UUID.randomUUID()}",
-              "text": ""
-            }
-          ]
-        }
-    """.trimIndent()
-            val currentUserId =
-                auth.currentUserOrNull()?.id ?: return Result.failure(Exception("User is null"))
-            val fragmentToInsert = MindFragment(
-                id = UUID.randomUUID().toString(),
-                userId = currentUserId,
-                createdAt = now,
-                lastOpenedAt = now,
-                lastUpdatedAt = now,
-                title = title,
-                content = defaultContent
-            )
-
-            // This will throw if it fails — so if no exception, it's successful
-            supcli.from("mind_fragments").insert(fragmentToInsert)
-
-            Result.success(fragmentToInsert.id)
+            val receipt = supcli.from("mind_fragments").upsert(fragment) {
+                select(Columns.list("id", "last_updated"))
+            }.decodeSingleOrNull<WriteReceipt>()
+            val version = receipt?.lastUpdated
+                ?: return Result.failure(Exception("The fragment could not be created"))
+            Result.success(version)
         } catch (e: Exception) {
             Result.failure(e)
         }

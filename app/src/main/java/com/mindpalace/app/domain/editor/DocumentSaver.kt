@@ -11,6 +11,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 sealed interface SaveStatus {
+    /** A new document with nothing in it. It is not saved until something is written. */
+    data object Empty : SaveStatus
     data object Saved : SaveStatus
     data object Pending : SaveStatus
     data object Saving : SaveStatus
@@ -21,7 +23,10 @@ sealed interface SaveStatus {
  * The only writer for one document. Writes run one at a time, and a snapshot counts as saved
  * only once the server accepts it. Until then it is kept as a draft.
  *
- * [write] returns the new server version. [scope] must be single threaded and outlive the screen.
+ * [create] is set for a document the server does not have yet. It replaces the first write, and
+ * nothing is written while the document is blank.
+ *
+ * [write] and [create] return the new server version. [scope] must be single threaded and outlive the screen.
  */
 class DocumentSaver(
     private val key: DocumentKey,
@@ -31,12 +36,17 @@ class DocumentSaver(
     version: String,
     unsaved: DocumentSnapshot? = null,
     private val debounceMillis: Long = 1_000,
-    private val write: suspend (DocumentSnapshot) -> Result<String>
+    private val write: suspend (DocumentSnapshot) -> Result<String>,
+    private val create: (suspend (DocumentSnapshot) -> Result<String>)? = null
 ) {
     var latest: DocumentSnapshot = unsaved ?: saved
         private set
     private var acknowledged = saved
     private var baseVersion = version
+
+    /** True until the server has the document. */
+    var isNew = create != null
+        private set
 
     private val writeLock = Mutex()
     private val draftLock = Mutex()
@@ -46,16 +56,22 @@ class DocumentSaver(
     private var discarded = false
 
     private val _status = MutableStateFlow<SaveStatus>(
-        if (latest == acknowledged) SaveStatus.Saved else SaveStatus.Pending
+        when {
+            nothingToWrite -> SaveStatus.Empty
+            latest == acknowledged -> SaveStatus.Saved
+            else -> SaveStatus.Pending
+        }
     )
     val status: StateFlow<SaveStatus> = _status.asStateFlow()
 
-    val hasUnsavedChanges: Boolean get() = writing || latest != acknowledged
+    private val nothingToWrite: Boolean get() = isNew && latest.isBlank()
+    private val needsWrite: Boolean get() = latest != acknowledged && !nothingToWrite
+    val hasUnsavedChanges: Boolean get() = writing || needsWrite
 
     fun edit(snapshot: DocumentSnapshot) {
         if (discarded || snapshot == latest) return
         latest = snapshot
-        _status.value = SaveStatus.Pending
+        _status.value = if (nothingToWrite) SaveStatus.Empty else SaveStatus.Pending
         scope.launch { persistDraft() }
         timer?.cancel()
         timer = scope.launch {
@@ -70,24 +86,25 @@ class DocumentSaver(
     }
 
     suspend fun flush() = writeLock.withLock {
-        while (!paused && !discarded && latest != acknowledged) {
+        while (!paused && !discarded && needsWrite) {
             val sending = latest
             writing = true
             _status.value = SaveStatus.Saving
             persistDraft()
-            val result = write(sending)
+            val result = if (isNew && create != null) create.invoke(sending) else write(sending)
             writing = false
             val version = result.getOrElse {
                 _status.value = SaveStatus.Failed(it.message ?: "Could not save")
                 persistDraft()
                 return@withLock
             }
+            isNew = false
             acknowledged = sending
             baseVersion = version
         }
-        if (latest == acknowledged) {
+        if (!needsWrite) {
             persistDraft()
-            _status.value = SaveStatus.Saved
+            _status.value = if (nothingToWrite) SaveStatus.Empty else SaveStatus.Saved
         }
     }
 
