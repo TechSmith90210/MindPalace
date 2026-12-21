@@ -5,43 +5,26 @@ import com.mindpalace.app.data.model.WriteReceipt
 import com.mindpalace.app.domain.model.MindBlog
 import com.mindpalace.app.domain.model.MindBlogWithUser
 import com.mindpalace.app.domain.repository.MindBlogRepository
-import io.github.jan.supabase.auth.Auth
-import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
 import java.time.Instant
-import java.util.UUID
 
 class MindBlogRepositoryImpl(
     supabaseClient: SupabaseClient
 ) : MindBlogRepository {
 
-    private val auth: Auth = supabaseClient.client.auth
     private val blogs = supabaseClient.client.from("mind_blogs")
 
-    override suspend fun createBlog(
-        title: String,
-        description: String,
-        content: String,
-    ): Result<String> {
+    // An upsert, so that repeating a create whose reply was lost does not fail.
+    override suspend fun createBlog(blog: MindBlog): Result<String> {
         return try {
-            val currentUserId =
-                auth.currentUserOrNull()?.id ?: return Result.failure(Exception("User is null"))
-
-            val now = Instant.now().toString()
-            val blog = MindBlog(
-                id = UUID.randomUUID().toString(),
-                authorId = currentUserId,
-                title = title,
-                description = description,
-                content = content,
-                publishDate = now,
-                lastUpdated = now,
-            )
-
-            blogs.insert(blog)
-            Result.success(blog.id)
+            val receipt = blogs.upsert(blog) {
+                select(Columns.list("id", "last_updated"))
+            }.decodeSingleOrNull<WriteReceipt>()
+            val version = receipt?.lastUpdated
+                ?: return Result.failure(Exception("The blog could not be created"))
+            Result.success(version)
         } catch (e: Exception) {
             Result.failure(e)
         }

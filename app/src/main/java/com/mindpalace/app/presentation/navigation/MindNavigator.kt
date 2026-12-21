@@ -131,7 +131,7 @@ fun MindNavigator(
             composable("blogs_screen") {
                 val blogViewModel: BlogViewModel = hiltViewModel()
                 BlogScreen(Modifier, onCreateBlogClick = {
-                    blogViewModel.createMindBlog()
+                    navController.navigate("mind_blog_editor/${blogViewModel.newBlogId()}")
                 }, onBlogCLick = { id ->
                     navController.navigate("mind_blog_editor/$id")
                 })
@@ -150,7 +150,7 @@ fun MindNavigator(
                     },
                     onSignOut = { navController.navigate("splashScreen") },
                     onCreateBlog = {
-                        blogViewModel.createMindBlog()
+                        navController.navigate("mind_blog_editor/${blogViewModel.newBlogId()}")
                     },
                     onClickEditProfile = {
                         navController.navigate("edit_profile_screen")

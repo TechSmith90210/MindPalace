@@ -4,15 +4,8 @@ import com.mindpalace.app.domain.model.MindBlog
 import com.mindpalace.app.domain.model.MindBlogWithUser
 
 interface MindBlogRepository {
-    //Create
-    suspend fun createBlog(
-        title: String, description: String, content: String = """
-               {
-               "title": "",
-               "blocks" : []
-               }
-            """.trimIndent()
-    ): Result<String>
+    //Create. Returns the server version.
+    suspend fun createBlog(blog: MindBlog): Result<String>
 
     //Read
     suspend fun getAllBlogs(): Result<List<MindBlogWithUser>>

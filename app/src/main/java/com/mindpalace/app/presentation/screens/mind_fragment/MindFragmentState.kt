@@ -14,7 +14,6 @@ sealed class MindFragmentState {
 }
 
 sealed interface FragmentEvent {
-    data class Created(val id: String) : FragmentEvent
     data class Failed(val message: String) : FragmentEvent
 }
 

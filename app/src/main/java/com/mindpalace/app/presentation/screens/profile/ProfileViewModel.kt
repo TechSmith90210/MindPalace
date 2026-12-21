@@ -8,6 +8,7 @@ import com.mindpalace.app.domain.usecase.auth.SignOutUserUseCase
 import com.mindpalace.app.domain.usecase.mind_blog.GetUserBlogUseCase
 import com.mindpalace.app.domain.usecase.user.GetUserProfileUseCase
 import com.mindpalace.app.domain.usecase.user.UpdateUserProfileUseCase
+import com.mindpalace.app.presentation.editor.UnsentDocuments
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,7 +22,8 @@ class ProfileViewModel @Inject constructor(
     private val getUserBlogUseCase: GetUserBlogUseCase,
     private val signOutUserUseCase: SignOutUserUseCase,
     private val updateUserProfileUseCase: UpdateUserProfileUseCase,
-    private val getUserProfileUseCase: GetUserProfileUseCase
+    private val getUserProfileUseCase: GetUserProfileUseCase,
+    private val unsent: UnsentDocuments
 ) : ViewModel() {
     private val _state = MutableStateFlow<ProfileState>(ProfileState.Idle)
     val state: StateFlow<ProfileState> = _state
@@ -51,6 +53,7 @@ class ProfileViewModel @Inject constructor(
     private fun load(block: suspend () -> ProfileState) {
         viewModelScope.launch {
             _state.value = ProfileState.Loading
+            unsent.send()
             _state.value = try {
                 block()
             } catch (e: CancellationException) {

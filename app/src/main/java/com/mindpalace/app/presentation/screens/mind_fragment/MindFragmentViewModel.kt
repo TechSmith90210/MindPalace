@@ -3,6 +3,8 @@ package com.mindpalace.app.presentation.screens.mind_fragment
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mindpalace.app.domain.usecase.mind_fragment.MindFragmentUseCases
+import com.mindpalace.app.presentation.editor.EditorSessions
+import com.mindpalace.app.presentation.editor.UnsentDocuments
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.channels.Channel
@@ -13,7 +15,9 @@ import javax.inject.Inject
 
 @HiltViewModel
 class MindFragmentViewModel @Inject constructor(
-    private val useCases: MindFragmentUseCases
+    private val useCases: MindFragmentUseCases,
+    private val sessions: EditorSessions,
+    private val unsent: UnsentDocuments
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<MindFragmentState>(MindFragmentState.Idle)
@@ -22,20 +26,13 @@ class MindFragmentViewModel @Inject constructor(
     private val _events = Channel<FragmentEvent>(Channel.BUFFERED)
     val events = _events.receiveAsFlow()
 
-    fun createFragment() {
-        viewModelScope.launch {
-            _events.send(
-                useCases.createFragment().fold(
-                    onSuccess = { FragmentEvent.Created(it) },
-                    onFailure = { FragmentEvent.Failed("Could not create a note. Try again.") }
-                )
-            )
-        }
-    }
+    /** Nothing is saved until the user writes something in the new fragment. */
+    fun newFragmentId(): String = sessions.newDocumentId()
 
     fun getAllFragments(userId: String) {
         viewModelScope.launch {
             _state.value = MindFragmentState.Loading
+            unsent.send()
             _state.value = fragmentListState(useCases.getAllFragments(userId))
         }
     }
@@ -43,6 +40,7 @@ class MindFragmentViewModel @Inject constructor(
     fun loadFragments(userId: String) {
         viewModelScope.launch {
             _state.value = MindFragmentState.Loading
+            unsent.send()
             _state.value = fragmentListState(
                 useCases.getFragmentsByCreatedAt(userId, limit = 10),
                 useCases.getFragmentsByLastOpened(userId, limit = 10)

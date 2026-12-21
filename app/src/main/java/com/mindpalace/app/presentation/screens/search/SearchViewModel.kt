@@ -7,6 +7,7 @@ import com.mindpalace.app.domain.model.MindFragmentSummary
 import com.mindpalace.app.domain.usecase.auth.GetCurrentUserUseCase
 import com.mindpalace.app.domain.usecase.mind_blog.MindBlogUseCases
 import com.mindpalace.app.domain.usecase.mind_fragment.MindFragmentUseCases
+import com.mindpalace.app.presentation.editor.UnsentDocuments
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,7 +30,8 @@ sealed interface SearchState {
 class SearchViewModel @Inject constructor(
     private val getCurrentUser: GetCurrentUserUseCase,
     private val fragments: MindFragmentUseCases,
-    private val blogs: MindBlogUseCases
+    private val blogs: MindBlogUseCases,
+    private val unsent: UnsentDocuments
 ) : ViewModel() {
     private val _state = MutableStateFlow<SearchState>(SearchState.Loading)
     val state: StateFlow<SearchState> = _state.asStateFlow()
@@ -38,6 +40,7 @@ class SearchViewModel @Inject constructor(
     fun load() {
         viewModelScope.launch {
             if (_state.value !is SearchState.Ready) _state.value = SearchState.Loading
+            unsent.send()
             _state.value = try {
                 val userId = getCurrentUser.invoke()?.id ?: error("No signed-in user")
                 SearchState.Ready(

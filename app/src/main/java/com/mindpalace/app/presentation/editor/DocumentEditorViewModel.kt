@@ -9,6 +9,7 @@ import com.mindpalace.app.domain.editor.DocumentSnapshot
 import com.mindpalace.app.domain.editor.Draft
 import com.mindpalace.app.domain.editor.DraftDecision
 import com.mindpalace.app.domain.editor.DraftStore
+import com.mindpalace.app.domain.editor.blankSnapshot
 import com.mindpalace.app.domain.editor.decodeContent
 import com.mindpalace.app.domain.editor.reconcileDraft
 import io.github.jan.supabase.auth.auth
@@ -57,6 +58,10 @@ abstract class DocumentEditorViewModel<M>(
     private var deleting: Job? = null
 
     protected abstract suspend fun fetch(id: String, accountId: String): Result<LoadedDocument<M>>
+    /** Marks drafts of documents that are not on the server yet. */
+    protected abstract val newVersion: String
+    protected abstract suspend fun newMeta(id: String, accountId: String): M
+    protected abstract suspend fun create(meta: M, snapshot: DocumentSnapshot): Result<String>
     protected abstract suspend fun write(meta: M, snapshot: DocumentSnapshot): Result<String>
     protected abstract suspend fun remove(meta: M, accountId: String): Result<Unit>
 
@@ -79,6 +84,21 @@ abstract class DocumentEditorViewModel<M>(
             val key = DocumentKey(accountId, id)
             val existing = sessions.find(key)
             existing?.flush()
+            if (existing?.isNew == true) {
+                _state.value =
+                    EditorState.Ready(newMeta(id, accountId), existing.latest, existing)
+                return@launch
+            }
+            if (existing == null) {
+                val isNew = sessions.takeNew(id)
+                val unsent = if (isNew) null else runCatching { drafts.load(key) }.getOrElse {
+                    return@launch fail("Could not read unsaved changes on this device.")
+                }?.takeIf { it.isNew }
+                if (isNew || unsent != null) {
+                    openNew(key, newMeta(id, accountId), unsent?.snapshot)
+                    return@launch
+                }
+            }
 
             val document = fetch(id, accountId).getOrElse {
                 return@launch fail(
@@ -116,6 +136,23 @@ abstract class DocumentEditorViewModel<M>(
                 }
             }
         }
+    }
+
+    private fun openNew(key: DocumentKey, meta: M, unsaved: DocumentSnapshot?) {
+        val blank = blankSnapshot()
+        val saver = DocumentSaver(
+            key = key,
+            scope = sessions.scope,
+            drafts = drafts,
+            saved = blank,
+            version = newVersion,
+            unsaved = unsaved,
+            write = { write(meta, it) },
+            create = { create(meta, it) }
+        )
+        sessions.add(key, saver)
+        if (unsaved != null) saver.requestFlush()
+        _state.value = EditorState.Ready(meta, blank, saver)
     }
 
     private fun open(key: DocumentKey, document: LoadedDocument<M>, unsaved: DocumentSnapshot?) {
@@ -158,7 +195,10 @@ abstract class DocumentEditorViewModel<M>(
         _deleteError.value = null
         deleting = viewModelScope.launch {
             saver.pause()
-            remove(ready.meta, accountId).fold(
+            // Nothing to remove when the document never reached the server.
+            val removed =
+                if (saver.isNew) Result.success(Unit) else remove(ready.meta, accountId)
+            removed.fold(
                 onSuccess = {
                     saver.discard()
                     sessions.remove(DocumentKey(accountId, id))

@@ -1,5 +1,6 @@
 package com.mindpalace.app.domain.editor
 
+import BlockJson
 import com.mindpalace.app.domain.model.MindBlogWithUser
 import com.mindpalace.app.domain.model.UserInfo
 import kotlinx.coroutines.CompletableDeferred
@@ -7,8 +8,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -23,6 +26,8 @@ private class MemoryDrafts : DraftStore {
     override suspend fun delete(key: DocumentKey) {
         saved.remove(key)
     }
+
+    override suspend fun newDrafts() = saved.values.filter { it.isNew }
 }
 
 /** Each write waits until the test answers it. */
@@ -125,5 +130,111 @@ class DocumentSaverTest {
         assertEquals("The description", blog.description)
         assertEquals("body", blog.content)
         assertEquals("author", blog.authorId)
+    }
+
+    private val creations = FakeServer()
+    private val blank = blankSnapshot()
+
+    private fun newSaver(unsaved: DocumentSnapshot? = null) = DocumentSaver(
+        key, scope, drafts, blank, NEW_FRAGMENT, unsaved, debounceMillis = 60_000,
+        write = server::write, create = creations::write
+    )
+
+    @Test
+    fun newDocumentLeftBlankIsNeverSaved() {
+        val saver = newSaver()
+        saver.requestFlush()
+        saver.edit(blank.copy(title = "  "))
+        saver.edit(blank.copy(content = encodeContent("", listOf(BlockJson("b", "<p>&nbsp;</p>")))))
+        saver.requestFlush()
+
+        assertTrue(creations.sent.isEmpty() && server.sent.isEmpty())
+        assertTrue(drafts.saved.isEmpty())
+        assertEquals(SaveStatus.Empty, saver.status.value)
+    }
+
+    @Test
+    fun firstTextCreatesTheDocumentAndLaterEditsUpdateIt() {
+        val saver = newSaver()
+        saver.edit(blank.copy(title = "one"))
+        saver.requestFlush()
+        // Typed while the document is still being created: it must not be created twice.
+        saver.edit(blank.copy(title = "two"))
+        saver.requestFlush()
+        assertEquals(1, creations.sent.size)
+        assertTrue(server.sent.isEmpty())
+
+        creations.accept("v1")
+        assertFalse(saver.isNew)
+        assertEquals(listOf(blank.copy(title = "two")), server.sent)
+        assertEquals("v1", drafts.saved[key]?.baseVersion)
+        server.accept("v2")
+        assertEquals(1, creations.sent.size)
+        assertEquals(SaveStatus.Saved, saver.status.value)
+    }
+
+    @Test
+    fun failedCreateKeepsANewDraftAndIsRetriedAsACreate() {
+        val saver = newSaver()
+        saver.edit(blank.copy(title = "one"))
+        saver.requestFlush()
+        creations.reject()
+        assertTrue(saver.status.value is SaveStatus.Failed)
+        assertTrue(drafts.saved.getValue(key).isNew)
+
+        saver.requestFlush()
+        assertEquals(2, creations.sent.size)
+        assertTrue(server.sent.isEmpty())
+        creations.accept("v1")
+        assertNull(drafts.saved[key])
+    }
+
+    @Test
+    fun textErasedBeforeCreationLeavesNothingBehind() {
+        val saver = newSaver()
+        saver.edit(blank.copy(title = "one"))
+        assertTrue(drafts.saved.containsKey(key))
+        saver.edit(blank.copy(title = ""))
+        saver.requestFlush()
+        assertTrue(drafts.saved.isEmpty() && creations.sent.isEmpty())
+    }
+
+    @Test
+    fun clearingAnExistingDocumentIsStillSaved() {
+        val saver = saver()
+        saver.edit(blank)
+        saver.requestFlush()
+        assertEquals(listOf(blank), server.sent)
+    }
+
+    @Test
+    fun textInAnyFieldIsNotBlank() {
+        assertTrue(blank.isBlank())
+        assertFalse(blank.copy(title = "a").isBlank())
+        assertFalse(blank.copy(description = "a").isBlank())
+        assertFalse(
+            blank.copy(content = encodeContent("", listOf(BlockJson("b", "<p>a</p>")))).isBlank()
+        )
+        assertFalse(blank.copy(content = "unreadable").isBlank())
+    }
+
+    @Test
+    fun strandedNewDraftsAreSentAndKeptWhenThatFails() = runBlocking {
+        fun draft(id: String, version: String) =
+            Draft(DocumentKey("account", id), titled(id), version).also { drafts.saved[it.key] = it }
+
+        val sent = draft("sent", NEW_FRAGMENT)
+        val offline = draft("offline", NEW_BLOG)
+        val open = draft("open", NEW_FRAGMENT)
+        val existing = draft("existing", "v1")
+        val tried = mutableListOf<Draft>()
+
+        drafts.sendNewDrafts({ it == open.key }) {
+            tried += it
+            if (it == sent) Result.success("v1") else Result.failure(Exception("offline"))
+        }
+
+        assertEquals(listOf(sent, offline), tried)
+        assertEquals(setOf(offline.key, open.key, existing.key), drafts.saved.keys)
     }
 }

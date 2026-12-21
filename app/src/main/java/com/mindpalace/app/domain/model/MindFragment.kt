@@ -2,6 +2,7 @@ package com.mindpalace.app.domain.model
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import java.time.Instant
 
 @Serializable
 data class MindFragment(
@@ -26,3 +27,17 @@ data class MindFragment(
     @SerialName("last_updated")
     val lastUpdatedAt: String
 )
+
+/** A fragment that has not been created on the server yet. */
+fun newMindFragment(id: String, userId: String, title: String = "", content: String = ""): MindFragment {
+    val now = Instant.now().toString()
+    return MindFragment(
+        id = id,
+        userId = userId,
+        title = title,
+        content = content,
+        createdAt = now,
+        lastOpenedAt = now,
+        lastUpdatedAt = now
+    )
+}

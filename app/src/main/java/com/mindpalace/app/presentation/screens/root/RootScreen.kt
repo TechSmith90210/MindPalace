@@ -10,13 +10,8 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import android.widget.Toast
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import com.mindpalace.app.presentation.screens.blog.BlogEvent
-import com.mindpalace.app.presentation.screens.mind_fragment.FragmentEvent
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -47,31 +42,15 @@ fun RootScreen(
     val bottomNavController = rememberNavController()
     val currentUserId = SupabaseClient.client.auth.currentUserOrNull()?.id
     val mindBlogViewModel: BlogViewModel = hiltViewModel()
-    val context = LocalContext.current
 
-    LaunchedEffect(Unit) {
-        mindFragmentViewModel.events.collect { event ->
-            when (event) {
-                is FragmentEvent.Created ->
-                    bottomNavController.navigate("mind_fragment_editor/${event.id}")
+    // Opened before anything is saved. The editor creates the document once it has some text.
+    fun openNewFragment() = bottomNavController.navigate(
+        "mind_fragment_editor/${mindFragmentViewModel.newFragmentId()}"
+    ) { launchSingleTop = true }
 
-                is FragmentEvent.Failed ->
-                    Toast.makeText(context, event.message, Toast.LENGTH_LONG).show()
-            }
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        mindBlogViewModel.events.collect { event ->
-            when (event) {
-                is BlogEvent.Created ->
-                    bottomNavController.navigate("mind_blog_editor/${event.id}")
-
-                is BlogEvent.Failed ->
-                    Toast.makeText(context, event.message, Toast.LENGTH_LONG).show()
-            }
-        }
-    }
+    fun openNewBlog() = bottomNavController.navigate(
+        "mind_blog_editor/${mindBlogViewModel.newBlogId()}"
+    ) { launchSingleTop = true }
 
     val navBackStackEntry by bottomNavController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
@@ -103,7 +82,7 @@ fun RootScreen(
                             bottomNavController.navigate("mind_fragment_editor/$id")
                         },
                         onCreateFragmentClick = {
-                            mindFragmentViewModel.createFragment()
+                            openNewFragment()
                         },
                         onViewMoreClick = {
                             bottomNavController.navigate("all_fragments_screen")
@@ -124,7 +103,7 @@ fun RootScreen(
                     BlogScreen(
                         Modifier,
                         onCreateBlogClick = {
-                            mindBlogViewModel.createMindBlog()
+                            openNewBlog()
                         },
                         onBlogCLick = { id ->
                             bottomNavController.navigate("mind_blog_editor/$id")
@@ -145,7 +124,7 @@ fun RootScreen(
                             onNavigateToSplashScreen()
                         },
                         onCreateBlog = {
-                            mindBlogViewModel.createMindBlog()
+                            openNewBlog()
                         },
                         onClickEditProfile = {
                             bottomNavController.navigate("edit_profile_screen")
@@ -214,7 +193,7 @@ fun RootScreen(
                             bottomNavController.navigate("mind_fragment_editor/$id")
                         },
                         onCreateFragmentClick = {
-                            mindFragmentViewModel.createFragment()
+                            openNewFragment()
                         }
                     )
                 }

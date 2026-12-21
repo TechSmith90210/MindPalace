@@ -4,10 +4,8 @@ import com.mindpalace.app.domain.model.MindFragment
 import com.mindpalace.app.domain.model.MindFragmentSummary
 
 interface MindFragmentRepository {
-    //Create
-    suspend fun createFragment(
-
-    ): Result<String>
+    //Create. Returns the server version.
+    suspend fun createFragment(fragment: MindFragment): Result<String>
 
     //Read
     // for recently opened fragments

@@ -10,6 +10,8 @@ import com.mindpalace.app.domain.editor.DocumentKey
 import com.mindpalace.app.domain.editor.DocumentSnapshot
 import com.mindpalace.app.domain.editor.Draft
 import com.mindpalace.app.domain.editor.DraftStore
+import com.mindpalace.app.domain.editor.NEW_BLOG
+import com.mindpalace.app.domain.editor.NEW_FRAGMENT
 
 @Entity(tableName = "drafts", primaryKeys = ["accountId", "documentId"])
 data class DraftEntity(
@@ -26,6 +28,9 @@ interface DraftDao {
     @Query("SELECT * FROM drafts WHERE accountId = :accountId AND documentId = :documentId")
     suspend fun find(accountId: String, documentId: String): DraftEntity?
 
+    @Query("SELECT * FROM drafts WHERE baseVersion IN (:versions)")
+    suspend fun findByVersion(versions: List<String>): List<DraftEntity>
+
     @Upsert
     suspend fun upsert(draft: DraftEntity)
 
@@ -41,9 +46,10 @@ abstract class DraftDatabase : RoomDatabase() {
 
 class RoomDraftStore(private val dao: DraftDao) : DraftStore {
     override suspend fun load(key: DocumentKey): Draft? =
-        dao.find(key.accountId, key.documentId)?.let {
-            Draft(key, DocumentSnapshot(it.title, it.description, it.content), it.baseVersion)
-        }
+        dao.find(key.accountId, key.documentId)?.toDraft()
+
+    override suspend fun newDrafts(): List<Draft> =
+        dao.findByVersion(listOf(NEW_FRAGMENT, NEW_BLOG)).map { it.toDraft() }
 
     override suspend fun save(draft: Draft) = dao.upsert(
         DraftEntity(
@@ -58,3 +64,9 @@ class RoomDraftStore(private val dao: DraftDao) : DraftStore {
 
     override suspend fun delete(key: DocumentKey) = dao.delete(key.accountId, key.documentId)
 }
+
+private fun DraftEntity.toDraft() = Draft(
+    key = DocumentKey(accountId, documentId),
+    snapshot = DocumentSnapshot(title, description, content),
+    baseVersion = baseVersion
+)
