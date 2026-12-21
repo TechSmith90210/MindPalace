@@ -66,7 +66,7 @@ fun EditProfileScreen(
             var randomSeed by remember { mutableStateOf(user.avatarId) }
             val displayName = remember { mutableStateOf(user.displayName) }
             val bio = remember { mutableStateOf(user.bio ?: "") }
-            val email = remember { mutableStateOf(user.email) }
+            val email = remember { mutableStateOf((state as ProfileState.Success).email.orEmpty()) }
 
             val isChanged = remember(randomSeed, displayName.value, bio.value) {
                 randomSeed != user.avatarId ||

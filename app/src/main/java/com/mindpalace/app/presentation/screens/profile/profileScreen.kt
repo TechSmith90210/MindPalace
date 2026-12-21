@@ -150,12 +150,14 @@ fun ProfileScreen(
                             modifier = Modifier.padding(top = 8.dp)
                         )
 
-                        Text(
-                            text = "Joined ${convertTimestampToHumanReadableFormat(user.createdAt)}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 8.dp)
-                        )
+                        (state as ProfileState.Success).joinedAt?.let { joinedAt ->
+                            Text(
+                                text = "Joined ${convertTimestampToHumanReadableFormat(joinedAt)}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 8.dp)
+                            )
+                        }
 
                         Text(
                             text = if (user.bio.isNullOrBlank()) "No Bio Yet" else user.bio,

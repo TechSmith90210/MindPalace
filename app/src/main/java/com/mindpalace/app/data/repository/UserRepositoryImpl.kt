@@ -1,6 +1,7 @@
 package com.mindpalace.app.data.repository
 
 import com.mindpalace.app.core.SupabaseClient
+import com.mindpalace.app.domain.model.PublicProfile
 import com.mindpalace.app.domain.model.User
 import com.mindpalace.app.domain.repository.UserRepository
 import io.github.jan.supabase.auth.auth
@@ -81,14 +82,14 @@ class UserRepositoryImpl(private val supabaseClient: SupabaseClient) : UserRepos
         }
     }
 
-    override suspend fun getProfile(userId: String): Result<User> {
+    override suspend fun getProfile(userId: String): Result<PublicProfile> {
         return try {
-            val user = supabaseClient.client.from("users").select {
+            val profile = supabaseClient.client.from("public_profiles").select {
                 filter {
-                    User::id eq userId
+                    eq("id", userId)
                 }
-            }.decodeSingle<User>()
-            Result.success(user)
+            }.decodeSingle<PublicProfile>()
+            Result.success(profile)
         } catch (e: Exception) {
             Result.failure(e)
         }

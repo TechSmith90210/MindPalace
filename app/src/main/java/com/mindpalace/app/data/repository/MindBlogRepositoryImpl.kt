@@ -54,7 +54,7 @@ class MindBlogRepositoryImpl(
                 columns = Columns.raw(
                     """
         *,
-        user:author_id(display_name, avatar_id)
+        user:public_profiles(display_name,avatar_id)
         """.trimIndent()
                 )
             ) {
@@ -75,7 +75,7 @@ class MindBlogRepositoryImpl(
                 columns = Columns.raw(
                     """
                            *,
-                            user:author_id(display_name, avatar_id)
+                            user:public_profiles(display_name,avatar_id)
                     """.trimIndent()
                 )
             ) {
@@ -108,7 +108,7 @@ class MindBlogRepositoryImpl(
                 columns = Columns.raw(
                     """
                         *,
-                        user:author_id(display_name,avatar_id)
+                        user:public_profiles(display_name,avatar_id)
                     """.trimIndent()
                 )
             ) {

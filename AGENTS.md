@@ -62,7 +62,7 @@ The intended flow is screen, view model, use case, repository interface, reposit
 
 - **Two navigation hosts.** `presentation/navigation/MindNavigator.kt` handles splash, onboarding, and authentication. `presentation/screens/root/RootScreen.kt` owns the signed-in navigation and bottom bar. Register signed-in screens in `RootScreen`. The similar routes in `MindNavigator`'s `rootGraph` are not used by the bottom-bar controller.
 - **Tables.** The app uses `users`, `mind_blogs`, and `mind_fragments`. Column names are set with `@SerialName` on the domain models.
-- **Database definitions.** The repository contains no schema, migrations, or row-level security policies. Do not assume what the database enforces; inspect it or ask. Client-side filters are not access control.
+- **Database definitions.** `supabase/migrations/` holds the schema, grants, and row-level security policies, with rollbacks in `supabase/rollback/` and access tests in `supabase/tests/`. Check the live project before assuming a migration has been applied. Client-side filters are not access control.
 - **Document format.** Fragments and blogs store `content` as JSON: `{"title": ..., "blocks": [{"id": ..., "text": <HTML>}]}`. Changes must stay able to read existing documents. `MindFragmentJson.kt` has no package declaration.
 - **Editors.** Save logic currently lives in the editor composables, not the view models.
 
@@ -80,7 +80,7 @@ Do not copy these patterns. The planned fixes are in `docs/IMPLEMENTATION_PLAN.m
 ## Working rules
 
 - Follow `docs/IMPLEMENTATION_PLAN.md` for planned work. Implement one phase at a time and complete its acceptance checks before starting the next.
-- The `users` table holds private fields (email, sign-in metadata). Do not select or display them for anyone other than the signed-in owner.
+- The `users` table holds private fields (email, sign-in metadata). Read it only for the signed-in owner. Use the `public_profiles` view and the `PublicProfile` model for anyone else.
 - Do not log document content, email addresses, profile objects, or tokens.
 - Report repository failures to the user. Do not turn a failed request into an empty or successful state.
 - Use dedicated test accounts and records. The configured Supabase project is a live service.
