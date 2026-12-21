@@ -50,6 +50,7 @@ import androidx.navigation.NavController
 import com.mindpalace.app.R
 import com.mindpalace.app.presentation.components.AppTextField
 import com.mindpalace.app.presentation.components.LoadingScreen
+import com.mindpalace.app.presentation.screens.auth.confirm.ConfirmEmailScreen
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -100,6 +101,11 @@ fun LoginScreen(modifier: Modifier, navController: NavController, viewModel: Log
     }
 
     val context = LocalContext.current
+
+    (loginState as? LoginState.ConfirmEmail)?.let {
+        ConfirmEmailScreen(email = it.email, onGoToLogin = viewModel::dismissConfirmation)
+        return
+    }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },

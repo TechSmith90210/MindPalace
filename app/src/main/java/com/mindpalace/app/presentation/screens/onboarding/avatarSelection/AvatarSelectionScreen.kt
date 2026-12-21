@@ -1,7 +1,6 @@
 package com.mindpalace.app.presentation.screens.onboarding.avatarSelection
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,6 +18,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,7 +44,7 @@ fun AvatarSelectorScreen(
     modifier: Modifier, viewModel: AvatarSelectionViewModel = hiltViewModel(),
     navController: NavController
 ) {
-    var randomSeed by remember { mutableStateOf(UUID.randomUUID().toString()) }
+    var randomSeed by rememberSaveable { mutableStateOf(UUID.randomUUID().toString()) }
     val avatarSelectionState by viewModel.avatarSelectionState.collectAsState()
 
     fun onContinueClick(avatarId: String) {
@@ -51,25 +52,18 @@ fun AvatarSelectorScreen(
     }
 
 
-    when (avatarSelectionState) {
-        is AvatarSelectionState.Success -> {
+    LaunchedEffect(avatarSelectionState) {
+        if (avatarSelectionState is AvatarSelectionState.Success) {
             navController.navigate("rootScreen") {
-                popUpTo(0) { inclusive = true }
+                popUpTo(navController.graph.id) { inclusive = true }
             }
         }
+    }
 
-        is AvatarSelectionState.Loading -> {
-            LoadingScreen()
-        }
+    when (avatarSelectionState) {
+        is AvatarSelectionState.Success, AvatarSelectionState.Loading -> LoadingScreen()
 
-        is AvatarSelectionState.Error -> {
-            val errorMessage = (avatarSelectionState as AvatarSelectionState.Error).message
-            Box (modifier = Modifier.padding(10.dp)){
-                Text(text = errorMessage)
-            }
-        }
-
-        is AvatarSelectionState.Idle -> {
+        is AvatarSelectionState.Idle, is AvatarSelectionState.Error -> {
             Scaffold(topBar = {
                 TopAppBar(
                     colors = TopAppBarDefaults.topAppBarColors(
@@ -90,6 +84,15 @@ fun AvatarSelectorScreen(
                 ) {
                     AvatarImage(randomSeed = randomSeed)
 
+                    (avatarSelectionState as? AvatarSelectionState.Error)?.let {
+                        Text(
+                            text = "Could not save. Check your connection and press Continue again.",
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.labelSmall,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+
                     Spacer(Modifier.height(40.dp))
 
                     Row(
@@ -97,7 +100,6 @@ fun AvatarSelectorScreen(
                             Button(
                                 onClick = {
                                     randomSeed = UUID.randomUUID().toString()
-                                    print(randomSeed)
                                 },
                                 colors = ButtonColors(
                                     containerColor = MaterialTheme.colorScheme.secondary,

@@ -24,5 +24,8 @@ data class User(
     val displayName: String,
 
     @SerialName("bio")
-    val bio: String?
+    val bio: String?,
+
+    @SerialName("onboarding_completed")
+    val onboardingCompleted: Boolean = false
 )

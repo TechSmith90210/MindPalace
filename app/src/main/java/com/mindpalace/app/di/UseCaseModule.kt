@@ -7,6 +7,7 @@ import com.mindpalace.app.domain.repository.UserRepository
 import com.mindpalace.app.domain.usecase.auth.GetCurrentUserUseCase
 import com.mindpalace.app.domain.usecase.auth.GoogleSignInUseCase
 import com.mindpalace.app.domain.usecase.auth.LoginUseCase
+import com.mindpalace.app.domain.usecase.auth.ResendConfirmationUseCase
 import com.mindpalace.app.domain.usecase.auth.SignOutUserUseCase
 import com.mindpalace.app.domain.usecase.auth.SignUpUseCase
 import com.mindpalace.app.domain.usecase.mind_blog.CreateBlogUseCase
@@ -37,6 +38,12 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 object UseCaseModule {
+    @Provides
+    @Singleton
+    fun provideResendConfirmationUseCase(authRepository: AuthRepository): ResendConfirmationUseCase {
+        return ResendConfirmationUseCase(authRepository)
+    }
+
     @Provides
     @Singleton
     fun provideLoginUseCase(authRepository: AuthRepository): LoginUseCase {

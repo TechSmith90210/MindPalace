@@ -52,12 +52,16 @@ import androidx.navigation.NavHostController
 import com.mindpalace.app.R
 import com.mindpalace.app.presentation.components.AppTextField
 import com.mindpalace.app.presentation.components.LoadingScreen
+import com.mindpalace.app.presentation.screens.auth.confirm.ConfirmEmailScreen
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SignUpScreen(
     modifier: Modifier,
     navController: NavHostController,
+    onNavigateToHome: () -> Unit,
+    onNavigateToOnboarding: () -> Unit,
+    onNavigateToLogin: () -> Unit,
     viewModel: SignupViewModel = hiltViewModel()
 ) {
     var email by remember { mutableStateOf("") }
@@ -96,11 +100,9 @@ fun SignUpScreen(
     // Handle sign-up states
     LaunchedEffect(signUpState) {
         when (signUpState) {
-            is SignupState.Success -> {
-                navController.navigate("avatarSelectorScreen") {
-                    popUpTo("signUpScreen") { inclusive = true }
-                }
-            }
+            is SignupState.Success -> onNavigateToHome()
+
+            is SignupState.OnBoard -> onNavigateToOnboarding()
 
             is SignupState.Error -> {
                 snackbarHostState.showSnackbar((signUpState as SignupState.Error).message)
@@ -113,6 +115,11 @@ fun SignUpScreen(
 
     fun onGoogleSignInClick() {
        viewModel.signInWithGoogle(context)
+    }
+
+    (signUpState as? SignupState.ConfirmEmail)?.let {
+        ConfirmEmailScreen(email = it.email, onGoToLogin = onNavigateToLogin)
+        return
     }
 
     Scaffold(

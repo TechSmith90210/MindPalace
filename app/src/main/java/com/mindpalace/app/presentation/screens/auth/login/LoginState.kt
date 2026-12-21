@@ -6,4 +6,5 @@ sealed class LoginState {
     object Success : LoginState()
     data class Error(val message: String) : LoginState()
     object OnBoard: LoginState()
+    data class ConfirmEmail(val email: String) : LoginState()
 }

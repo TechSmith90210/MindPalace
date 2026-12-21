@@ -3,6 +3,11 @@ package com.mindpalace.app.presentation.screens.auth.login
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mindpalace.app.domain.auth.Destination
+import com.mindpalace.app.domain.auth.EmailNotConfirmedException
+import com.mindpalace.app.domain.auth.SignInCancelledException
+import com.mindpalace.app.domain.auth.destination
+import com.mindpalace.app.domain.model.User
 import com.mindpalace.app.domain.usecase.auth.GoogleSignInUseCase
 import com.mindpalace.app.domain.usecase.auth.LoginUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -10,8 +15,6 @@ import jakarta.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import kotlin.time.ExperimentalTime
-import kotlin.time.Instant
 
 @HiltViewModel
 class LoginViewModel @Inject constructor(
@@ -25,49 +28,39 @@ class LoginViewModel @Inject constructor(
         viewModelScope.launch {
             _loginState.value = LoginState.Loading
 
-            val response = loginUseCase.execute(email, password)
-
-            response.fold(
-                onSuccess = {
-                    _loginState.value = LoginState.Success
-                },
+            loginUseCase.execute(email.trim(), password).fold(
+                onSuccess = { user -> _loginState.value = stateFor(user) },
                 onFailure = { error ->
-                    _loginState.value = LoginState.Error(message = error.message ?: "Unknown error")
+                    _loginState.value = if (error is EmailNotConfirmedException) {
+                        LoginState.ConfirmEmail(email.trim())
+                    } else {
+                        LoginState.Error(error.message ?: "Sign in failed.")
+                    }
                 })
         }
     }
 
-    @OptIn(ExperimentalTime::class)
     fun loginWithGoogle(context: Context) {
         viewModelScope.launch {
             _loginState.value = LoginState.Loading
 
-            val result = googleSignInUseCase.invoke(context)
-
-            result.fold(
-                onSuccess = { user ->
-                    val createdAt = user.createdAt
-                    val lastSignInAt = user.lastSignedIn
-
-                    val isFirstLogin = kotlin.runCatching {
-                        val created = Instant.parse(createdAt).epochSeconds
-                        val lastSignIn = Instant.parse(lastSignInAt).epochSeconds
-                        (lastSignIn - created) <= 5
-                    }.getOrDefault(false)
-
-                    if (isFirstLogin) {
-                        _loginState.value = LoginState.OnBoard
-                    } else {
-                        _loginState.value = LoginState.Success
-                    }
-                },
+            googleSignInUseCase.invoke(context).fold(
+                onSuccess = { user -> _loginState.value = stateFor(user) },
                 onFailure = { error ->
-                    val errorMessage = error.message ?: "An unknown error occurred"
-                    _loginState.value = LoginState.Error(errorMessage)
+                    _loginState.value = if (error is SignInCancelledException) LoginState.Idle
+                    else LoginState.Error(error.message ?: "Google sign-in failed.")
                 }
             )
         }
     }
 
+    fun dismissConfirmation() {
+        _loginState.value = LoginState.Idle
+    }
+
+    private fun stateFor(user: User) = when (user.destination()) {
+        Destination.HOME -> LoginState.Success
+        Destination.ONBOARDING -> LoginState.OnBoard
+    }
 
 }

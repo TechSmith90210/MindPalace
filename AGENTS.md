@@ -39,7 +39,7 @@ Use only the publishable key. Administrative keys must never appear in the app o
 ./gradlew :app:testDebugUnitTest
 ```
 
-Unit tests cover the editor save pipeline and blog field mapping only. Add unit tests under `app/src/test/java` and instrumented tests under `app/src/androidTest/java`.
+Unit tests cover the editor save pipeline, blog field mapping, and auth routing and messages only. Add unit tests under `app/src/test/java` and instrumented tests under `app/src/androidTest/java`.
 
 ## Layout
 
@@ -51,6 +51,7 @@ All paths are under `app/src/main/java/com/mindpalace/app/`.
 | `data/local/` | Room storage for unsaved editor drafts |
 | `data/repository/` | Repository implementations (all Supabase table access) |
 | `data/model/` | `MindFragmentJson`, the stored document format |
+| `domain/auth/` | Sign-up outcome, onboarding destination rule, error messages, fallback usernames |
 | `domain/editor/` | Save pipeline (`DocumentSaver`), draft reconciliation, content encoding |
 | `domain/model/` | Serializable models mapped to table columns |
 | `domain/repository/` | Repository interfaces |
@@ -63,6 +64,7 @@ The intended flow is screen, view model, use case, repository interface, reposit
 ## Architecture notes
 
 - **Two navigation hosts.** `presentation/navigation/MindNavigator.kt` handles splash, onboarding, and authentication. `presentation/screens/root/RootScreen.kt` owns the signed-in navigation and bottom bar. Register signed-in screens in `RootScreen`. The similar routes in `MindNavigator`'s `rootGraph` are not used by the bottom-bar controller.
+- **Accounts.** A database trigger creates the `users` row for each new account. `users.onboarding_completed` alone decides between onboarding and home, through `User.destination()`. Show errors through `authErrorMessage`; raw Supabase messages include request details.
 - **Tables.** The app uses `users`, `mind_blogs`, and `mind_fragments`. Column names are set with `@SerialName` on the domain models.
 - **Database definitions.** `supabase/migrations/` holds the schema, grants, and row-level security policies, with rollbacks in `supabase/rollback/` and access tests in `supabase/tests/`. Check the live project before assuming a migration has been applied. Client-side filters are not access control.
 - **Document format.** Fragments and blogs store `content` as JSON: `{"title": ..., "blocks": [{"id": ..., "text": <HTML>}]}`. Changes must stay able to read existing documents. `MindFragmentJson.kt` has no package declaration.

@@ -24,18 +24,17 @@ import com.mindpalace.app.R
 fun SplashScreen(
     onNavigateToHome: () -> Unit,
     onNavigateToWelcome: () -> Unit,
+    onNavigateToOnboarding: () -> Unit,
     viewModel: SplashViewModel = hiltViewModel()
 ) {
-    val isUserLoggedIn by viewModel.isUserLoggedIn.collectAsState()
+    val start by viewModel.start.collectAsState()
 
-    LaunchedEffect(isUserLoggedIn) {
-        when (isUserLoggedIn) {
-            true -> onNavigateToHome()
-            false -> onNavigateToWelcome()
-            null -> {
-                // Optionally, add a delay or a loading screen if session is still loading
-                // You can show a loading indicator here instead of doing nothing
-            }
+    LaunchedEffect(start) {
+        when (start) {
+            StartScreen.HOME -> onNavigateToHome()
+            StartScreen.ONBOARDING -> onNavigateToOnboarding()
+            StartScreen.WELCOME -> onNavigateToWelcome()
+            null -> Unit
         }
     }
 
@@ -46,7 +45,7 @@ fun SplashScreen(
         contentAlignment = Alignment.Center
     ) {
         // If the session state is null, you can show a loading indicator
-        if (isUserLoggedIn == null) {
+        if (start == null) {
             CircularProgressIndicator() // Show a loading indicator while checking session
         } else {
             AsyncImage(
