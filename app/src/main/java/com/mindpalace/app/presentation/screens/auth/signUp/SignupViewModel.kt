@@ -3,6 +3,11 @@ package com.mindpalace.app.presentation.screens.auth.signUp
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mindpalace.app.domain.auth.Destination
+import com.mindpalace.app.domain.auth.SignInCancelledException
+import com.mindpalace.app.domain.auth.SignUpOutcome
+import com.mindpalace.app.domain.auth.destination
+import com.mindpalace.app.domain.model.User
 import com.mindpalace.app.domain.usecase.auth.GoogleSignInUseCase
 import com.mindpalace.app.domain.usecase.auth.SignUpUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -23,21 +28,16 @@ class SignupViewModel @Inject constructor(
         viewModelScope.launch {
             _signupState.value = SignupState.Loading
 
-            val result = signUpUseCase.execute(email, password)
-
-            result.fold(
-                onSuccess = {
-                    _signupState.value = SignupState.Success
+            signUpUseCase.execute(email.trim(), password).fold(
+                onSuccess = { outcome ->
+                    _signupState.value = when (outcome) {
+                        is SignUpOutcome.SignedIn -> stateFor(outcome.user)
+                        is SignUpOutcome.ConfirmationPending ->
+                            SignupState.ConfirmEmail(outcome.email)
+                    }
                 },
                 onFailure = { error ->
-                    // Check if the error is from Supabase and provide appropriate messages
-                    val errorMessage = when (error.message) {
-                        "email_taken" -> "This email is already taken"
-                        "invalid_email" -> "Invalid email address"
-                        "password_too_short" -> "Password must be at least 6 characters"
-                        else -> error.message ?: "An unknown error occurred"
-                    }
-                    _signupState.value = SignupState.Error(message = errorMessage)
+                    _signupState.value = SignupState.Error(error.message ?: "Sign up failed.")
                 }
             )
         }
@@ -47,18 +47,19 @@ class SignupViewModel @Inject constructor(
         viewModelScope.launch {
             _signupState.value = SignupState.Loading
 
-            val result = GoogleSignInCase.invoke(context)
-
-            result.fold(
-                onSuccess = {
-                    _signupState.value = SignupState.Success
-                },
+            GoogleSignInCase.invoke(context).fold(
+                onSuccess = { user -> _signupState.value = stateFor(user) },
                 onFailure = { error ->
-                    val errorMessage = error.message ?: "Google Sign-In failed. Please try again."
-                    _signupState.value = SignupState.Error(message = errorMessage)
+                    _signupState.value = if (error is SignInCancelledException) SignupState.Idle
+                    else SignupState.Error(error.message ?: "Google sign-in failed.")
                 }
             )
         }
+    }
+
+    private fun stateFor(user: User) = when (user.destination()) {
+        Destination.HOME -> SignupState.Success
+        Destination.ONBOARDING -> SignupState.OnBoard
     }
 
 }

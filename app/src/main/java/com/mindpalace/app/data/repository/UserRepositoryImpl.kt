@@ -1,6 +1,7 @@
 package com.mindpalace.app.data.repository
 
 import com.mindpalace.app.core.SupabaseClient
+import com.mindpalace.app.domain.auth.fallbackUsername
 import com.mindpalace.app.domain.model.PublicProfile
 import com.mindpalace.app.domain.model.User
 import com.mindpalace.app.domain.repository.UserRepository
@@ -12,6 +13,7 @@ import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.get
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -39,26 +41,32 @@ data class RandomUserResponse(
     val results: List<RandomUserResult>
 )
 
-suspend fun fetchRandomUserName(): String {
-    val response: RandomUserResponse = client.get("https://randomuser.me/api/").body()
-    return response.results.firstOrNull()?.login?.username ?: "random_user"
-}
+private suspend fun fetchRandomUserName(): String? = withTimeoutOrNull(5_000) {
+    runCatching {
+        client.get("https://randomuser.me/api/").body<RandomUserResponse>()
+            .results.firstOrNull()?.login?.username
+    }.getOrNull()
+}?.takeIf { it.isNotBlank() }
 
 class UserRepositoryImpl(private val supabaseClient: SupabaseClient) : UserRepository {
+    /** Finishes onboarding. A name the account already has is kept. */
     override suspend fun updateUserAvatarId(avatarId: String) {
-        val username = fetchRandomUserName()
-        val uid = supabaseClient.client.auth.currentUserOrNull()?.id
+        val users = supabaseClient.client.from("users")
+        val uid = supabaseClient.client.auth.currentUserOrNull()?.id ?: error("Not signed in")
+        val current = users.select { filter { User::id eq uid } }.decodeSingle<User>()
+        val name = current.displayName.ifBlank { fetchRandomUserName() ?: fallbackUsername() }
 
-        supabaseClient.client.from("users").update(
+        users.update(
             {
-                User::displayName setTo username
-                User::avatarId setTo avatarId
+                set("display_name", name)
+                set("avatar_id", avatarId)
+                set("onboarding_completed", true)
             }) {
+            select()
             filter {
                 User::id eq uid
             }
-        }
-
+        }.decodeSingle<User>()
     }
 
     override suspend fun updateProfile(
@@ -95,8 +103,3 @@ class UserRepositoryImpl(private val supabaseClient: SupabaseClient) : UserRepos
         }
     }
 }
-
-//fun main() = runBlocking {
-//    val username = fetchRandomUserName()
-//    println("Random Username : $username")
-//}

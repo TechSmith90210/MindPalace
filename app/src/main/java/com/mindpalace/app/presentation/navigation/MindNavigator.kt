@@ -32,23 +32,24 @@ fun MindNavigator(
     navController: NavHostController, modifier: Modifier = Modifier
 ) {
 
+    // Removes the finished splash, sign-in and onboarding screens from the back stack.
+    fun replaceAll(route: String) {
+        navController.navigate(route) {
+            popUpTo(navController.graph.id) { inclusive = true }
+            launchSingleTop = true
+        }
+    }
+
     NavHost(navController = navController, startDestination = "splashScreen") {
         // splash screen nav
         composable("splashScreen") {
             val splashViewModel: SplashViewModel = hiltViewModel()
 
             SplashScreen(
-                onNavigateToWelcome = {
-                navController.navigate("welcomeScreen") {
-                    popUpTo("splashScreen") { inclusive = true }
-                    launchSingleTop = true
-                }
-            }, onNavigateToHome = {
-                navController.navigate("rootScreen") {
-                    popUpTo("splashScreen") { inclusive = true }
-                    launchSingleTop = true
-                }
-            }, viewModel = splashViewModel
+                onNavigateToWelcome = { replaceAll("welcomeScreen") },
+                onNavigateToHome = { replaceAll("rootScreen") },
+                onNavigateToOnboarding = { replaceAll("avatarSelectorScreen") },
+                viewModel = splashViewModel
             )
         }
 
@@ -63,7 +64,16 @@ fun MindNavigator(
         composable("createAccountScreen") {
             val signupViewModel: SignupViewModel = hiltViewModel()
             SignUpScreen(
-                modifier = modifier, navController = navController, viewModel = signupViewModel
+                modifier = modifier,
+                navController = navController,
+                viewModel = signupViewModel,
+                onNavigateToHome = { replaceAll("rootScreen") },
+                onNavigateToOnboarding = { replaceAll("avatarSelectorScreen") },
+                onNavigateToLogin = {
+                    navController.navigate("loginScreen") {
+                        popUpTo("createAccountScreen") { inclusive = true }
+                    }
+                }
             )
         }
         composable("loginScreen") {
@@ -72,16 +82,8 @@ fun MindNavigator(
                 modifier = modifier,
                 navController = navController,
                 viewModel = loginViewModel,
-                onNavigateToHome = {
-                    navController.navigate("rootScreen") {
-                        popUpTo("loginScreen") { inclusive = true }
-                    }
-                },
-                onNavigateToOnboarding = {
-                    navController.navigate("avatarSelectorScreen") {
-                        popUpTo("loginScreen") { inclusive = true }
-                    }
-                })
+                onNavigateToHome = { replaceAll("rootScreen") },
+                onNavigateToOnboarding = { replaceAll("avatarSelectorScreen") })
         }
         composable("avatarSelectorScreen") {
             val avatarSelectionViewModel: AvatarSelectionViewModel = hiltViewModel()
