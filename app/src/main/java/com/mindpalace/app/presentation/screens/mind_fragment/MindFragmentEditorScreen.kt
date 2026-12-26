@@ -144,7 +144,7 @@ fun MindFragmentEditorScreen(
                 .padding(padding)
                 .fillMaxSize(),
         ) {
-            item { SaveStatusRow(saver, deleteError) }
+            item { SaveStatusRow(saver, deleteError, viewModel::useSavedVersion) }
 
             item {
                 BasicTextField(

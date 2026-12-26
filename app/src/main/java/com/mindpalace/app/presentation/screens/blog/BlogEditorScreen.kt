@@ -181,7 +181,7 @@ fun MindBlogEditorScreen(
             ) {
 
                 if (saver != null) {
-                    item { SaveStatusRow(saver, deleteError) }
+                    item { SaveStatusRow(saver, deleteError, viewModel::useSavedVersion) }
                 }
 
                 item {

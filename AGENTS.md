@@ -72,14 +72,14 @@ The intended flow is screen, view model, use case, repository interface, reposit
 - **Document format.** Fragments and blogs store `content` as JSON: `{"title": ..., "blocks": [{"id": ..., "text": <HTML>}]}`. Changes must stay able to read existing documents. `MindFragmentJson.kt` has no package declaration.
 - **Editors.** `DocumentSaver` is the only writer for a fragment or blog. Editor view models load documents and `EditorSessions` keeps one saver per account and document. Screens report edits through `AutoSave` and must not call update use cases themselves. Read-only documents get no saver.
 - **New documents.** Opening a new fragment or blog saves nothing. `EditorSessions.newDocumentId()` supplies the ID and `DocumentSaver` creates the row on the first text. If that fails, the draft is kept with `NEW_FRAGMENT` or `NEW_BLOG` as its base version. Call `UnsentDocuments.send()` before loading a list, because no list shows those drafts.
-- **Writes.** Updates and deletes select the affected row and treat zero rows as a failure.
+- **Writes.** Updates and deletes select the affected row and treat zero rows as a failure. Document updates also match `last_updated` against the version the edits started from, and fail with `DocumentChangedException` when it differs. `DocumentSaver` then reports `SaveStatus.Conflict` and the user chooses a copy.
+- **Backup.** `res/xml/` excludes the sign-in session and the editor drafts from backup and device transfer.
 
 ## Known defects
 
 Do not copy these patterns. The planned fixes are in `docs/IMPLEMENTATION_PLAN.md`.
 
 - Some existing blogs have title and description swapped by an earlier bug. Always construct `MindBlog` with named arguments.
-- A save retried within the same app session does not check whether the server copy changed elsewhere.
 - Search matches titles and blog descriptions only, and loads every note and blog to do it.
 
 ## Working rules

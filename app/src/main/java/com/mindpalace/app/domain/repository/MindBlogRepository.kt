@@ -14,7 +14,8 @@ interface MindBlogRepository {
     suspend fun getUserBlogs(id: String): Result<List<MindBlog>>
     suspend fun getBlogById(id: String): Result<MindBlogWithUser>
 
-    //Update
+    //Update. Applies only while the server still has the given last-updated version, and
+    //otherwise fails with DocumentChangedException.
     suspend fun updateBlog(blog: MindBlog): Result<String>
 
     //Delete

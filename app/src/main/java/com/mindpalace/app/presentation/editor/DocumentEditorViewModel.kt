@@ -62,7 +62,10 @@ abstract class DocumentEditorViewModel<M>(
     protected abstract val newVersion: String
     protected abstract suspend fun newMeta(id: String, accountId: String): M
     protected abstract suspend fun create(meta: M, snapshot: DocumentSnapshot): Result<String>
-    protected abstract suspend fun write(meta: M, snapshot: DocumentSnapshot): Result<String>
+    /** Must fail with DocumentChangedException when the server no longer has [baseVersion]. */
+    protected abstract suspend fun write(
+        meta: M, snapshot: DocumentSnapshot, baseVersion: String
+    ): Result<String>
     protected abstract suspend fun remove(meta: M, accountId: String): Result<Unit>
 
     private fun accountId() = supabase.client.auth.currentUserOrNull()?.id
@@ -147,7 +150,7 @@ abstract class DocumentEditorViewModel<M>(
             saved = blank,
             version = newVersion,
             unsaved = unsaved,
-            write = { write(meta, it) },
+            write = { snapshot, base -> write(meta, snapshot, base) },
             create = { create(meta, it) }
         )
         sessions.add(key, saver)
@@ -164,7 +167,7 @@ abstract class DocumentEditorViewModel<M>(
             saved = document.snapshot,
             version = document.version,
             unsaved = unsaved,
-            write = { write(meta, it) }
+            write = { snapshot, base -> write(meta, snapshot, base) }
         )
         sessions.add(key, saver)
         if (unsaved != null) saver.requestFlush()
@@ -178,6 +181,17 @@ abstract class DocumentEditorViewModel<M>(
         viewModelScope.launch {
             if (!keepDraft) drafts.delete(key)
             open(key, conflict.document, conflict.draft.snapshot.takeIf { keepDraft })
+        }
+    }
+
+    /** Replaces edits that conflict with the server copy by loading that copy. */
+    fun useSavedVersion() {
+        val saver = (_state.value as? EditorState.Ready<M>)?.saver ?: return
+        val id = loadedId ?: return
+        _state.value = EditorState.Loading
+        viewModelScope.launch {
+            saver.dropEdits()
+            reload(id)
         }
     }
 
