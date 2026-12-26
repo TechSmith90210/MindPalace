@@ -38,8 +38,13 @@ class FragmentEditorViewModel @Inject constructor(
     override suspend fun create(meta: MindFragment, snapshot: DocumentSnapshot) =
         useCases.createFragment(meta.copy(title = snapshot.title, content = snapshot.content))
 
-    override suspend fun write(meta: MindFragment, snapshot: DocumentSnapshot) =
-        useCases.updateFragment(meta.copy(title = snapshot.title, content = snapshot.content))
+    override suspend fun write(
+        meta: MindFragment, snapshot: DocumentSnapshot, baseVersion: String
+    ) = useCases.updateFragment(
+        meta.copy(
+            title = snapshot.title, content = snapshot.content, lastUpdatedAt = baseVersion
+        )
+    )
 
     override suspend fun remove(meta: MindFragment, accountId: String) =
         useCases.deleteFragment(accountId, meta.id)

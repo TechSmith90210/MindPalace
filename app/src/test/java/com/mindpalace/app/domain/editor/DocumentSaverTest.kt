@@ -33,16 +33,22 @@ private class MemoryDrafts : DraftStore {
 /** Each write waits until the test answers it. */
 private class FakeServer {
     val sent = mutableListOf<DocumentSnapshot>()
+    val bases = mutableListOf<String>()
     private val replies = mutableListOf<CompletableDeferred<Result<String>>>()
 
-    suspend fun write(snapshot: DocumentSnapshot): Result<String> {
+    suspend fun create(snapshot: DocumentSnapshot) = write(snapshot, "")
+
+    suspend fun write(snapshot: DocumentSnapshot, baseVersion: String): Result<String> {
         sent += snapshot
+        bases += baseVersion
         val reply = CompletableDeferred<Result<String>>()
         replies += reply
         return reply.await()
     }
 
     fun accept(version: String) = replies.last().complete(Result.success(version))
+    fun changed(current: DocumentSnapshot, version: String) =
+        replies.last().complete(Result.failure(DocumentChangedException(current, version)))
     fun reject() = replies.last().complete(Result.failure(Exception("offline")))
 }
 
@@ -97,6 +103,58 @@ class DocumentSaverTest {
     }
 
     @Test
+    fun retryAfterAChangeElsewhereAsksInsteadOfOverwriting() {
+        val saver = saver()
+        saver.edit(titled("mine"))
+        saver.requestFlush()
+        server.reject()
+        saver.requestFlush()
+        server.changed(titled("theirs"), "v2")
+
+        assertEquals(SaveStatus.Conflict("v2"), saver.status.value)
+        assertEquals(listOf("v1", "v1"), server.bases)
+        assertEquals(titled("mine"), drafts.saved[key]?.snapshot)
+        assertEquals("v1", drafts.saved[key]?.baseVersion)
+
+        saver.keepMine()
+        assertEquals("v2", server.bases.last())
+        server.accept("v3")
+        assertEquals(SaveStatus.Saved, saver.status.value)
+        assertNull(drafts.saved[key])
+    }
+
+    @Test
+    fun usingTheSavedVersionDropsTheDraftAndWritesNothing() = runBlocking {
+        val saver = saver()
+        saver.edit(titled("mine"))
+        saver.requestFlush()
+        server.changed(titled("theirs"), "v2")
+
+        saver.dropEdits()
+        saver.refresh(titled("theirs"), "v2")
+        saver.flush()
+        assertEquals(titled("theirs"), saver.latest)
+        assertNull(drafts.saved[key])
+        assertEquals(1, server.sent.size)
+    }
+
+    @Test
+    fun ownWriteWhoseReplyWasLostIsNotAConflict() {
+        val saver = saver()
+        saver.edit(titled("one"))
+        saver.requestFlush()
+        server.reject()
+        saver.edit(titled("two"))
+        saver.requestFlush()
+        server.changed(titled("one"), "v2")
+
+        assertEquals(titled("two"), server.sent.last())
+        assertEquals("v2", server.bases.last())
+        server.accept("v3")
+        assertEquals(SaveStatus.Saved, saver.status.value)
+    }
+
+    @Test
     fun editIsDraftedBeforeAnyWrite() {
         saver().edit(titled("one"))
         assertEquals(titled("one"), drafts.saved[key]?.snapshot)
@@ -137,7 +195,7 @@ class DocumentSaverTest {
 
     private fun newSaver(unsaved: DocumentSnapshot? = null) = DocumentSaver(
         key, scope, drafts, blank, NEW_FRAGMENT, unsaved, debounceMillis = 60_000,
-        write = server::write, create = creations::write
+        write = server::write, create = creations::create
     )
 
     @Test

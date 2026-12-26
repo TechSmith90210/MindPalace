@@ -87,14 +87,14 @@ fun AutoSave(fields: EditorFields, saver: DocumentSaver) {
 }
 
 @Composable
-fun SaveStatusRow(saver: DocumentSaver, deleteError: String?) {
+fun SaveStatusRow(saver: DocumentSaver, deleteError: String?, onUseSavedVersion: () -> Unit) {
     val status by saver.status.collectAsState()
     Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            val failed = status is SaveStatus.Failed
+            val failed = status is SaveStatus.Failed || status is SaveStatus.Conflict
             Text(
                 text = when (status) {
                     SaveStatus.Empty -> "Nothing to save yet"
@@ -102,12 +102,23 @@ fun SaveStatusRow(saver: DocumentSaver, deleteError: String?) {
                     SaveStatus.Pending -> "Unsaved changes"
                     SaveStatus.Saving -> "Saving…"
                     is SaveStatus.Failed -> "Not saved. Changes are kept on this device."
+                    is SaveStatus.Conflict ->
+                        "Not saved. This was also changed somewhere else. Choosing one copy " +
+                            "discards the other."
                 },
                 style = MaterialTheme.typography.labelSmall,
                 color = if (failed) MaterialTheme.colorScheme.error
                 else MaterialTheme.colorScheme.onSurfaceVariant
             )
-            if (failed) TextButton(onClick = saver::requestFlush) { Text("Retry") }
+            if (status is SaveStatus.Failed) {
+                TextButton(onClick = saver::requestFlush) { Text("Retry") }
+            }
+        }
+        if (status is SaveStatus.Conflict) {
+            Row {
+                TextButton(onClick = saver::keepMine) { Text("Keep my changes") }
+                TextButton(onClick = onUseSavedVersion) { Text("Use saved version") }
+            }
         }
         if (deleteError != null) {
             Text(

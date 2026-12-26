@@ -2,6 +2,8 @@ package com.mindpalace.app.data.repository
 
 import com.mindpalace.app.core.SupabaseClient
 import com.mindpalace.app.data.model.WriteReceipt
+import com.mindpalace.app.domain.editor.DocumentChangedException
+import com.mindpalace.app.domain.editor.DocumentSnapshot
 import com.mindpalace.app.domain.model.MindBlog
 import com.mindpalace.app.domain.model.MindBlogWithUser
 import com.mindpalace.app.domain.repository.MindBlogRepository
@@ -108,13 +110,31 @@ class MindBlogRepositoryImpl(
                 filter {
                     eq("id", blog.id)
                     eq("author_id", blog.authorId)
+                    eq("last_updated", blog.lastUpdated)
                 }
             }.decodeSingleOrNull<WriteReceipt>()
-            val version = receipt?.lastUpdated
-                ?: return Result.failure(Exception("The blog was not found or cannot be changed"))
+            val version = receipt?.lastUpdated ?: return Result.failure(refusedUpdate(blog))
             Result.success(version)
         } catch (e: Exception) {
             Result.failure(e)
+        }
+    }
+
+    /** Why no row was updated: another version is stored, or there is no row to change. */
+    private suspend fun refusedUpdate(blog: MindBlog): Exception {
+        val current = blogs.select {
+            filter {
+                eq("id", blog.id)
+                eq("author_id", blog.authorId)
+            }
+        }.decodeSingleOrNull<MindBlog>()
+        return if (current == null || current.lastUpdated == blog.lastUpdated) {
+            Exception("The blog was not found or cannot be changed")
+        } else {
+            DocumentChangedException(
+                DocumentSnapshot(current.title, current.description, current.content),
+                current.lastUpdated
+            )
         }
     }
 

@@ -23,7 +23,8 @@ interface MindFragmentRepository {
     //To get specific Fragment
     suspend fun getFragment(fragmentId: String): Result<MindFragment>
 
-    //Update
+    //Update. Applies only while the server still has the given last-updated version, and
+    //otherwise fails with DocumentChangedException.
     suspend fun updateFragment(fragment: MindFragment): Result<String>
 
     //Delete

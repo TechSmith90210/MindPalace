@@ -7,6 +7,15 @@ data class DocumentSnapshot(
     val content: String
 )
 
+/**
+ * A write was refused because the server copy is no longer the version it was based on.
+ * [current] and [version] are what the server has now.
+ */
+class DocumentChangedException(
+    val current: DocumentSnapshot,
+    val version: String
+) : Exception("The document was changed elsewhere")
+
 data class DocumentKey(val accountId: String, val documentId: String)
 
 /** [Draft.baseVersion] of a document the server does not have yet. */

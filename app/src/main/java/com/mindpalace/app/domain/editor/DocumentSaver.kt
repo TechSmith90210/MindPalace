@@ -17,6 +17,9 @@ sealed interface SaveStatus {
     data object Pending : SaveStatus
     data object Saving : SaveStatus
     data class Failed(val message: String) : SaveStatus
+
+    /** The document was changed elsewhere. Only the user can choose which copy to keep. */
+    data class Conflict(val version: String) : SaveStatus
 }
 
 /**
@@ -26,7 +29,8 @@ sealed interface SaveStatus {
  * [create] is set for a document the server does not have yet. It replaces the first write, and
  * nothing is written while the document is blank.
  *
- * [write] and [create] return the new server version. [scope] must be single threaded and outlive the screen.
+ * [write] gets the version the edits are based on, and must fail with [DocumentChangedException]
+ * when the server has another one. [write] and [create] return the new server version. [scope] must be single threaded and outlive the screen.
  */
 class DocumentSaver(
     private val key: DocumentKey,
@@ -36,13 +40,16 @@ class DocumentSaver(
     version: String,
     unsaved: DocumentSnapshot? = null,
     private val debounceMillis: Long = 1_000,
-    private val write: suspend (DocumentSnapshot) -> Result<String>,
+    private val write: suspend (DocumentSnapshot, baseVersion: String) -> Result<String>,
     private val create: (suspend (DocumentSnapshot) -> Result<String>)? = null
 ) {
     var latest: DocumentSnapshot = unsaved ?: saved
         private set
     private var acknowledged = saved
     private var baseVersion = version
+
+    /** Sent without a confirmation. The server may have stored one of these all the same. */
+    private val unconfirmed = mutableSetOf<DocumentSnapshot>()
 
     /** True until the server has the document. */
     var isNew = create != null
@@ -91,21 +98,50 @@ class DocumentSaver(
             writing = true
             _status.value = SaveStatus.Saving
             persistDraft()
-            val result = if (isNew && create != null) create.invoke(sending) else write(sending)
+            val result = if (isNew && create != null) create.invoke(sending) else write(sending, baseVersion)
             writing = false
-            val version = result.getOrElse {
-                _status.value = SaveStatus.Failed(it.message ?: "Could not save")
+            val error = result.exceptionOrNull()
+            if (error is DocumentChangedException &&
+                (error.current == acknowledged || error.current in unconfirmed)
+            ) {
+                // Our own earlier write, or the same text: nothing of anyone else's to lose.
+                acknowledged = error.current
+                baseVersion = error.version
+                continue
+            }
+            if (error != null) {
+                if (error !is DocumentChangedException) unconfirmed += sending
+                _status.value =
+                    if (error is DocumentChangedException) SaveStatus.Conflict(error.version)
+                    else SaveStatus.Failed(error.message ?: "Could not save")
                 persistDraft()
                 return@withLock
             }
             isNew = false
+            unconfirmed.clear()
             acknowledged = sending
-            baseVersion = version
+            baseVersion = result.getOrThrow()
         }
         if (!needsWrite) {
             persistDraft()
             _status.value = if (nothingToWrite) SaveStatus.Empty else SaveStatus.Saved
         }
+    }
+
+    /** Resolves a conflict by replacing the server copy the user was told about. */
+    fun keepMine() {
+        val conflict = _status.value as? SaveStatus.Conflict ?: return
+        baseVersion = conflict.version
+        requestFlush()
+    }
+
+    /** Drops unsaved edits. Follow with [refresh] to take the server copy. */
+    suspend fun dropEdits() = writeLock.withLock {
+        timer?.cancel()
+        latest = acknowledged
+        unconfirmed.clear()
+        persistDraft()
+        _status.value = SaveStatus.Saved
     }
 
     /** Takes a newer server copy, unless there is unsaved work to protect. */

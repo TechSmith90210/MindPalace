@@ -54,8 +54,9 @@ class BlogEditorViewModel @Inject constructor(
     override suspend fun create(meta: MindBlogWithUser, snapshot: DocumentSnapshot) =
         useCases.createBlogUseCase(meta.withEdits(snapshot))
 
-    override suspend fun write(meta: MindBlogWithUser, snapshot: DocumentSnapshot) =
-        useCases.updateBlogUseCase(meta.withEdits(snapshot))
+    override suspend fun write(
+        meta: MindBlogWithUser, snapshot: DocumentSnapshot, baseVersion: String
+    ) = useCases.updateBlogUseCase(meta.withEdits(snapshot).copy(lastUpdated = baseVersion))
 
     override suspend fun remove(meta: MindBlogWithUser, accountId: String) =
         useCases.deleteBlogUseCase(meta.id)
