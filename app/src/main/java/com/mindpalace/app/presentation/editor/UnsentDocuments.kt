@@ -57,7 +57,8 @@ class UnsentDocuments @Inject constructor(
                 description = snapshot.description,
                 content = snapshot.content,
                 publishDate = now,
-                lastUpdated = now
+                lastUpdated = now,
+                published = false
             )
         )
     }

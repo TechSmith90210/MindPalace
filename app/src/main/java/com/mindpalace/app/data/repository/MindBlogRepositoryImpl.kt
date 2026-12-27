@@ -42,6 +42,7 @@ class MindBlogRepositoryImpl(
         """.trimIndent()
                 )
             ) {
+                filter { eq("published", true) }
                 order("publish_date", Order.DESCENDING)
             }.decodeList<MindBlogWithUser>().shuffled()
             Result.success(allBlogs)
@@ -60,6 +61,7 @@ class MindBlogRepositoryImpl(
                     """.trimIndent()
                 )
             ) {
+                filter { eq("published", true) }
                 order("publish_date", Order.DESCENDING)
                 limit(5)
             }.decodeList<MindBlogWithUser>()
@@ -135,6 +137,29 @@ class MindBlogRepositoryImpl(
                 DocumentSnapshot(current.title, current.description, current.content),
                 current.lastUpdated
             )
+        }
+    }
+
+    // Leaves last_updated alone, so an open editor can go on saving.
+    override suspend fun publishBlog(id: String, authorId: String): Result<Unit> {
+        return try {
+            val published = blogs.update({
+                set("published", true)
+                set("publish_date", Instant.now().toString())
+            }) {
+                select(Columns.list("id"))
+                filter {
+                    eq("id", id)
+                    eq("author_id", authorId)
+                }
+            }.decodeList<WriteReceipt>()
+            if (published.isEmpty()) {
+                Result.failure(Exception("The blog was not found or cannot be published"))
+            } else {
+                Result.success(Unit)
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
         }
     }
 

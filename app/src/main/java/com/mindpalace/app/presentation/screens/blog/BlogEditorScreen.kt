@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.Button
@@ -93,6 +94,9 @@ fun MindBlogEditorScreen(
     val blog = ready.meta
     val saver = ready.saver
     val isEditor = saver != null
+    val publishing by viewModel.publishing.collectAsState()
+    val isDraft = isEditor && !blog.published && publishing != PublishState.Done
+    var showPublishDialog by remember { mutableStateOf(false) }
 
     // UI state
     val fields = remember(ready) { EditorFields(ready.current) }
@@ -149,6 +153,14 @@ fun MindBlogEditorScreen(
                     }
 
                 }, actions = {
+                    if (isDraft) {
+                        TextButton(
+                            onClick = { showPublishDialog = true },
+                            enabled = title.isNotBlank() && publishing != PublishState.Working
+                        ) {
+                            Text("Publish", style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
                     if (isEditor) {
                         IconButton(
                             onClick = {
@@ -182,39 +194,7 @@ fun MindBlogEditorScreen(
 
                 if (saver != null) {
                     item { SaveStatusRow(saver, deleteError, viewModel::useSavedVersion) }
-                }
-
-                item {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(5.dp),
-                        modifier = Modifier.padding(horizontal = 14.dp)
-                    ) {
-                        Text(
-                            "Description", style = MaterialTheme.typography.labelSmall
-                        )
-                        BasicTextField(
-                            readOnly = !isEditor,
-                            value = description,
-                            onValueChange = {
-                                description = it
-                            },
-
-                            modifier = Modifier.fillMaxWidth(),
-                            textStyle = MaterialTheme.typography.bodyMedium.copy(
-                                color = MaterialTheme.colorScheme.onBackground
-                            ),
-                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                            decorationBox = { innerTextField ->
-                                if (description.isEmpty()) {
-                                    Text(
-                                        "Add a short description...",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
-                                    )
-                                }
-                                innerTextField()
-                            })
-                    }
+                    item { PublishStatus(isDraft, publishing) }
                 }
 
                 item {
@@ -241,6 +221,43 @@ fun MindBlogEditorScreen(
                             }
                             innerTextField()
                         })
+                }
+
+                item {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                        modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp)
+                    ) {
+                        BasicTextField(
+                            readOnly = !isEditor,
+                            value = description,
+                            onValueChange = {
+                                description = it
+                            },
+
+                            modifier = Modifier.fillMaxWidth(),
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                color = MaterialTheme.colorScheme.onBackground
+                            ),
+                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                            decorationBox = { innerTextField ->
+                                if (isEditor && description.isEmpty()) {
+                                    Text(
+                                        "Add a short description...",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                                    )
+                                }
+                                innerTextField()
+                            })
+                        if (!isDraft && blog.published) {
+                            Text(
+                                formatCustomDateTime(blog.publishDate).substringBefore(","),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 }
 
 
@@ -367,6 +384,27 @@ fun MindBlogEditorScreen(
                 }
 
             }
+            if (showPublishDialog) {
+                AlertDialog(
+                    onDismissRequest = { showPublishDialog = false },
+                    title = { Text("Publish this blog?") },
+                    text = {
+                        Text(
+                            "Everyone will be able to read it. Changes you make later are " +
+                                "public as soon as they are saved."
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            showPublishDialog = false
+                            viewModel.publish()
+                        }) { Text("Publish") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showPublishDialog = false }) { Text("Cancel") }
+                    }
+                )
+            }
             if (showDialog) {
                 BasicAlertDialog(onDismissRequest = { showDialog = false }, content = {
                     Surface(
@@ -440,4 +478,23 @@ fun MindBlogEditorScreen(
                 }
             })
         })
+}
+
+@Composable
+private fun PublishStatus(isDraft: Boolean, publishing: PublishState) {
+    val failed = publishing as? PublishState.Failed
+    val text = when {
+        failed != null -> failed.message
+        publishing == PublishState.Working -> "Publishing…"
+        publishing == PublishState.Done -> "Published. Everyone can read this."
+        isDraft -> "Draft. Only you can see this."
+        else -> return
+    }
+    Text(
+        text,
+        style = MaterialTheme.typography.labelSmall,
+        color = if (failed != null) MaterialTheme.colorScheme.error
+        else MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
+    )
 }

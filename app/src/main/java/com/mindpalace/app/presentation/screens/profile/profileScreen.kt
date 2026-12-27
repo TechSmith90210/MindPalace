@@ -332,7 +332,8 @@ fun ProfileScreen(
                                     )
 
                                     Text(
-                                        text = formatCustomDateTime(blog.publishDate),
+                                        text = if (blog.published) formatCustomDateTime(blog.publishDate)
+                                        else "Draft. Only you can see this.",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.padding(top = 6.dp)

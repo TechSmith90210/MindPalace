@@ -7,5 +7,6 @@ data class MindBlogUseCases (
     val getLatestBlogsUseCase: GetLatestBlogsUseCase,
     val getUserBlogUseCase: GetUserBlogUseCase,
     val updateBlogUseCase: UpdateBlogUseCase,
+    val publishBlogUseCase: PublishBlogUseCase,
     val deleteBlogUseCase: DeleteBlogUseCase
 )

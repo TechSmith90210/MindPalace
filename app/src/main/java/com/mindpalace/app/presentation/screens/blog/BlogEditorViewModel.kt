@@ -1,5 +1,6 @@
 package com.mindpalace.app.presentation.screens.blog
 
+import androidx.lifecycle.viewModelScope
 import com.mindpalace.app.core.SupabaseClient
 import com.mindpalace.app.domain.editor.DocumentSnapshot
 import com.mindpalace.app.domain.editor.DraftStore
@@ -12,11 +13,23 @@ import com.mindpalace.app.domain.usecase.mind_blog.MindBlogUseCases
 import com.mindpalace.app.domain.usecase.user.GetUserProfileUseCase
 import com.mindpalace.app.presentation.editor.DocumentEditorViewModel
 import com.mindpalace.app.presentation.editor.EditorSessions
+import com.mindpalace.app.presentation.editor.EditorState
 import com.mindpalace.app.presentation.editor.LoadedDocument
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Instant
 import javax.inject.Inject
+
+sealed interface PublishState {
+    data object Idle : PublishState
+    data object Working : PublishState
+    data object Done : PublishState
+    data class Failed(val message: String) : PublishState
+}
 
 @HiltViewModel
 class BlogEditorViewModel @Inject constructor(
@@ -26,6 +39,29 @@ class BlogEditorViewModel @Inject constructor(
     drafts: DraftStore,
     supabase: SupabaseClient
 ) : DocumentEditorViewModel<MindBlogWithUser>(sessions, drafts, supabase) {
+
+    private val _publishing = MutableStateFlow<PublishState>(PublishState.Idle)
+    val publishing: StateFlow<PublishState> = _publishing.asStateFlow()
+
+    /** Publishes only what the server has confirmed, so readers never get an older text. */
+    fun publish() {
+        val ready = state.value as? EditorState.Ready<MindBlogWithUser> ?: return
+        val saver = ready.saver ?: return
+        if (_publishing.value == PublishState.Working) return
+        _publishing.value = PublishState.Working
+        viewModelScope.launch {
+            saver.flush()
+            _publishing.value = when {
+                saver.isNew || saver.hasUnsavedChanges ->
+                    PublishState.Failed("Not published. Your changes need to be saved first.")
+
+                useCases.publishBlogUseCase(ready.meta.id, ready.meta.authorId).isSuccess ->
+                    PublishState.Done
+
+                else -> PublishState.Failed("Could not publish. This is still a private draft.")
+            }
+        }
+    }
 
     override suspend fun fetch(id: String, accountId: String) =
         useCases.getBlogByIdUseCase(id).map {
@@ -47,7 +83,8 @@ class BlogEditorViewModel @Inject constructor(
             content = "",
             publishDate = now,
             lastUpdated = now,
-            user = UserInfo(profile?.displayName.orEmpty(), profile?.avatarId.orEmpty())
+            user = UserInfo(profile?.displayName.orEmpty(), profile?.avatarId.orEmpty()),
+            published = false
         )
     }
 

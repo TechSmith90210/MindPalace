@@ -25,4 +25,8 @@ data class MindBlog(
 
     @SerialName("last_updated")
     val lastUpdated: String,
+
+    /** Only the author can read an unpublished blog. */
+    @SerialName("published")
+    val published: Boolean = true,
 )

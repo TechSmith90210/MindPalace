@@ -44,5 +44,6 @@ fun MindBlogWithUser.withEdits(snapshot: DocumentSnapshot) = MindBlog(
     description = snapshot.description,
     content = snapshot.content,
     publishDate = publishDate,
-    lastUpdated = lastUpdated
+    lastUpdated = lastUpdated,
+    published = published
 )

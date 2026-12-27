@@ -9,6 +9,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -188,6 +190,19 @@ class DocumentSaverTest {
         assertEquals("The description", blog.description)
         assertEquals("body", blog.content)
         assertEquals("author", blog.authorId)
+    }
+
+    @Test
+    fun `editing a blog does not change whether it is published`() {
+        val draft = MindBlogWithUser(
+            id = "id", authorId = "author", title = "", description = "",
+            content = "", publishDate = "p", lastUpdated = "u",
+            user = UserInfo("name", "avatar"), published = false
+        )
+        assertFalse(draft.withEdits(original).published)
+        assertTrue(draft.copy(published = true).withEdits(original).published)
+        // An omitted value would be stored as published.
+        assertTrue(Json.encodeToString(draft.withEdits(original)).contains("\"published\":false"))
     }
 
     private val creations = FakeServer()

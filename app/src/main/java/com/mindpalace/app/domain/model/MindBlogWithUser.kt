@@ -26,7 +26,11 @@ data class MindBlogWithUser(
     @SerialName("last_updated")
     val lastUpdated: String,
 
-    @SerialName("user") val user: UserInfo
+    @SerialName("user") val user: UserInfo,
+
+    /** Only the author can read an unpublished blog. */
+    @SerialName("published")
+    val published: Boolean = true
 
 )
 
