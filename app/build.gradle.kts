@@ -4,16 +4,15 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
-    id("kotlin-kapt") // For Hilt
-    id("com.google.devtools.ksp") version "2.1.20-1.0.32"
-    id("com.google.dagger.hilt.android") // Hilt plugin
-    kotlin("plugin.serialization") version "2.1.20"
+    alias(libs.plugins.kotlin.ksp)
+    alias(libs.plugins.hilt)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 val localProperties = Properties()
 val localPropertiesFile = rootProject.file("local.properties")
 if (localPropertiesFile.exists()) {
-    localProperties.load(localPropertiesFile.inputStream())
+    localPropertiesFile.inputStream().use { localProperties.load(it) }
 }
 
 android {
@@ -28,7 +27,7 @@ android {
         versionName = "2.2.0"
 
         //google client id
-        val googleClientId = localProperties.getProperty("GOOGLE_CLIENT_ID")
+        val googleClientId = localProperties.getProperty("GOOGLE_CLIENT_ID") ?: ""
         buildConfigField("String", "GOOGLE_CLIENT_ID", "\"$googleClientId\"")
 
         //supabase client keys
@@ -136,7 +135,6 @@ dependencies {
     implementation("io.github.jan-tennert.supabase:postgrest-kt")
     implementation("io.github.jan-tennert.supabase:auth-kt")
     implementation("io.ktor:ktor-client-android:3.1.2")
-    implementation("io.ktor:ktor-client-content-negotiation:3.1.2")
     implementation("io.ktor:ktor-client-cio:3.1.2")   // CIO engine for HTTP requests
     implementation("io.ktor:ktor-client-content-negotiation:3.1.2") // For JSON serialization
     implementation("io.ktor:ktor-serialization-kotlinx-json:3.1.2") // For JSON parsing
