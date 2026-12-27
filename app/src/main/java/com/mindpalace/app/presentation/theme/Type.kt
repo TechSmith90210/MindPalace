@@ -79,13 +79,13 @@ val Typography = Typography(
     ),
     bodyMedium = TextStyle(
         fontFamily = Quicksand,
-        fontWeight = FontWeight.Light,
+        fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
         lineHeight = 20.sp
     ),
     bodySmall = TextStyle(
         fontFamily = Quicksand,
-        fontWeight = FontWeight.Light,
+        fontWeight = FontWeight.Normal,
         fontSize = 12.sp,
         lineHeight = 16.sp
     ),

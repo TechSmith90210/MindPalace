@@ -15,5 +15,8 @@ data class MindFragmentSummary(
     val createdAt: String,
 
     @SerialName("last_opened_at")
-    val lastOpenedAt: String
+    val lastOpenedAt: String,
+
+    @SerialName("content")
+    val content: String = ""
 )

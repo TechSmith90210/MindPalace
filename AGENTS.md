@@ -65,6 +65,9 @@ The intended flow is screen, view model, use case, repository interface, reposit
 ## Architecture notes
 
 - **Two navigation hosts.** `presentation/navigation/MindNavigator.kt` handles splash, onboarding, and authentication. `presentation/screens/root/RootScreen.kt` owns the signed-in navigation and bottom bar. Register signed-in screens in `RootScreen`. The similar routes in `MindNavigator`'s `rootGraph` are not used by the bottom-bar controller.
+- **Bottom bar.** Tab screens draw behind the bar, which blurs a recording of the screen made in `RootScreen`. Add `LocalBottomBarSpace` at the end of scrolling content and below centred content.
+- **Theme.** All colours are in `theme/Theme.kt` and text styles in `theme/Type.kt`. Set a new colour role in both the light and dark schemes, because an unset role falls back to a Material default. Use `MaterialTheme` in screens, not literal colours. The view on Home is the exception: `theme/SkyColors.kt` holds its colours and positions for each hour, the same in both schemes.
+- **Home.** Home draws behind the status bar and sets its icon colour. It shows fragments only, no blogs. `EntryRow` is the one row for fragments, on Home and in All fragments.
 - **Accounts.** A database trigger creates the `users` row for each new account. `users.onboarding_completed` alone decides between onboarding and home, through `User.destination()`. Show errors through `authErrorMessage`; raw Supabase messages include request details.
 - **Failures.** A failed request is shown with `ErrorState` and Retry, never as an empty list. One-off outcomes (created, saved, signed out, failed) are events or actions, separate from screen content.
 - **Tables.** The app uses `users`, `mind_blogs`, and `mind_fragments`. Column names are set with `@SerialName` on the domain models.
@@ -73,6 +76,7 @@ The intended flow is screen, view model, use case, repository interface, reposit
 - **Editors.** `DocumentSaver` is the only writer for a fragment or blog. Editor view models load documents and `EditorSessions` keeps one saver per account and document. Screens report edits through `AutoSave` and must not call update use cases themselves. Read-only documents get no saver.
 - **New documents.** Opening a new fragment or blog saves nothing. `EditorSessions.newDocumentId()` supplies the ID and `DocumentSaver` creates the row on the first text. If that fails, the draft is kept with `NEW_FRAGMENT` or `NEW_BLOG` as its base version. Call `UnsentDocuments.send()` before loading a list, because no list shows those drafts.
 - **Blog drafts.** A new blog is created with `published = false`, and row-level security lets only its author read it. Always set `published` when creating one, because the column defaults to true for older app versions. Only `PublishBlogUseCase` publishes. The app needs migration `20261226205956_blog_drafts`; without it the Blogs tab cannot load.
+- **Deleting from a list.** `NoteDeletion` hides a note and deletes it when the time to undo is over. Call its `commit()` before loading a list of notes.
 - **Writes.** Updates and deletes select the affected row and treat zero rows as a failure. Document updates also match `last_updated` against the version the edits started from, and fail with `DocumentChangedException` when it differs. `DocumentSaver` then reports `SaveStatus.Conflict` and the user chooses a copy.
 - **Backup.** `res/xml/` excludes the sign-in session and the editor drafts from backup and device transfer.
 

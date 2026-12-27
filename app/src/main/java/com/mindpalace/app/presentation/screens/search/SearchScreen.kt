@@ -3,6 +3,7 @@ package com.mindpalace.app.presentation.screens.search
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -34,6 +35,7 @@ import com.mindpalace.app.domain.search.HitType
 import com.mindpalace.app.domain.search.searchDocuments
 import com.mindpalace.app.presentation.components.ErrorState
 import com.mindpalace.app.presentation.components.LoadingScreen
+import com.mindpalace.app.presentation.components.LocalBottomBarSpace
 
 @Composable
 fun SearchScreen(
@@ -75,7 +77,10 @@ fun SearchScreen(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)
                 )
                 if (hits.isEmpty()) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Box(
+                        Modifier.fillMaxSize().padding(bottom = LocalBottomBarSpace.current),
+                        contentAlignment = Alignment.Center
+                    ) {
                         Text(
                             if (query.isBlank()) "Type to search your notes and all blogs"
                             else "No results",
@@ -83,7 +88,7 @@ fun SearchScreen(
                         )
                     }
                 } else {
-                    LazyColumn {
+                    LazyColumn(contentPadding = PaddingValues(bottom = LocalBottomBarSpace.current)) {
                         items(hits, key = { it.type.name + it.id }) { hit ->
                             ListItem(
                                 headlineContent = {

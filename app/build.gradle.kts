@@ -148,4 +148,5 @@ dependencies {
 
     implementation("org.jetbrains:markdown:0.7.3")
     implementation("com.mohamedrejeb.richeditor:richeditor-compose:1.0.0-rc11")
+    implementation(libs.ksoup.entities) // decodes the text the rich editor stores
 }

@@ -5,6 +5,9 @@ import androidx.room.Room
 import com.mindpalace.app.data.local.DraftDatabase
 import com.mindpalace.app.data.local.RoomDraftStore
 import com.mindpalace.app.domain.editor.DraftStore
+import com.mindpalace.app.domain.editor.NoteDeletion
+import com.mindpalace.app.domain.usecase.mind_fragment.MindFragmentUseCases
+import com.mindpalace.app.presentation.editor.EditorSessions
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -22,5 +25,14 @@ object EditorModule {
         val database =
             Room.databaseBuilder(context, DraftDatabase::class.java, "editor_drafts.db").build()
         return RoomDraftStore(database.drafts())
+    }
+
+    @Provides
+    @Singleton
+    fun provideNoteDeletion(
+        sessions: EditorSessions,
+        fragments: MindFragmentUseCases
+    ): NoteDeletion = NoteDeletion(sessions.scope) {
+        fragments.deleteFragment(it.accountId, it.documentId)
     }
 }

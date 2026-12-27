@@ -15,7 +15,6 @@ import com.mindpalace.app.presentation.screens.auth.signUp.SignupViewModel
 import com.mindpalace.app.presentation.screens.blog.BlogScreen
 import com.mindpalace.app.presentation.screens.blog.BlogViewModel
 import com.mindpalace.app.presentation.screens.blog.MindBlogEditorScreen
-import com.mindpalace.app.presentation.screens.home.HomeScreen
 import com.mindpalace.app.presentation.screens.mind_fragment.MindFragmentEditorScreen
 import com.mindpalace.app.presentation.screens.onboarding.WelcomeScreen
 import com.mindpalace.app.presentation.screens.onboarding.avatarSelection.AvatarSelectionViewModel
@@ -95,7 +94,7 @@ fun MindNavigator(
         }
         // Nested root screen graph
         navigation(
-            startDestination = "home_screen", route = "rootGraph"
+            startDestination = "rootScreen", route = "rootGraph"
         ) {
             // RootScreen that contains the Scaffold and BottomNavBar
             composable("rootScreen") {
@@ -107,18 +106,9 @@ fun MindNavigator(
                     })
             }
 
-            composable("home_screen") {
-                HomeScreen(onFragmentClick = { id ->
-                    navController.navigate("mind_fragment_editor/$id")
-                }, onCreateFragmentClick = {
-                    navController.navigate("mind_fragment_editor")
-                }, onViewMoreClick = {
-                    navController.navigate("all_fragments_screen")
-                })
-            }
             composable("all_fragments_screen") {
                 AllFragmentsScreen(
-                    onNavigateBack = { navController.navigate("home_screen") },
+                    onNavigateBack = { navController.popBackStack() },
                     onFragmentClick = { id ->
                         navController.navigate("mind_fragment_editor/$id")
                     },
@@ -129,10 +119,7 @@ fun MindNavigator(
             }
 //            composable("search_screen") { SearchScreen(Modifier) }
             composable("blogs_screen") {
-                val blogViewModel: BlogViewModel = hiltViewModel()
-                BlogScreen(Modifier, onCreateBlogClick = {
-                    navController.navigate("mind_blog_editor/${blogViewModel.newBlogId()}")
-                }, onBlogCLick = { id ->
+                BlogScreen(Modifier, onBlogCLick = { id ->
                     navController.navigate("mind_blog_editor/$id")
                 })
             }

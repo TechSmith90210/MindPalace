@@ -1,7 +1,10 @@
 package com.mindpalace.app.core
 import java.time.Instant
 import java.time.LocalDateTime
+import java.time.OffsetDateTime
 import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeFormatterBuilder
 import java.time.temporal.ChronoField
@@ -21,24 +24,28 @@ fun convertTimestampToHumanReadableFormat(timestamp: String): String {
     return formatter.format(instant)
 }
 
+private val storedTime = DateTimeFormatterBuilder()
+    .appendPattern("yyyy-MM-dd['T'][' ']HH:mm:ss")
+    .optionalStart()
+    .appendFraction(ChronoField.NANO_OF_SECOND, 0, 9, true) // supports .SSS to .SSSSSSSSS
+    .optionalEnd()
+    .optionalStart()
+    .appendOffsetId()
+    .optionalEnd()
+    .toFormatter()
 
+/** The database stores UTC, mostly without a zone; people see the time where they are. */
+fun parseStoredTime(input: String, zone: ZoneId = ZoneId.systemDefault()): ZonedDateTime? =
+    runCatching {
+        when (val parsed = storedTime.parseBest(input, OffsetDateTime::from, LocalDateTime::from)) {
+            is OffsetDateTime -> parsed.atZoneSameInstant(zone)
+            else -> (parsed as LocalDateTime).atOffset(ZoneOffset.UTC).atZoneSameInstant(zone)
+        }
+    }.getOrNull()
 
-fun formatCustomDateTime(input: String): String {
+fun formatCustomDateTime(input: String, zone: ZoneId = ZoneId.systemDefault()): String {
     if (input.isBlank()) return "Unknown"
-
-    val flexibleFormatter = DateTimeFormatterBuilder()
-        .appendPattern("yyyy-MM-dd['T'][' ']HH:mm:ss")
-        .optionalStart()
-        .appendFraction(ChronoField.NANO_OF_SECOND, 0, 9, true) // supports .SSS to .SSSSSSSSS
-        .optionalEnd()
-        .toFormatter()
-
-    return try {
-        val parsed = LocalDateTime.parse(input, flexibleFormatter)
-        val outputFormatter = DateTimeFormatter.ofPattern("dd MMM yyyy, hh:mm a")
-        parsed.format(outputFormatter)
-    } catch (e: Exception) {
-        "Invalid date"
-    }
+    return parseStoredTime(input, zone)
+        ?.format(DateTimeFormatter.ofPattern("dd MMM yyyy, hh:mm a"))
+        ?: "Invalid date"
 }
-

@@ -15,8 +15,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PageSize
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -30,22 +28,20 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.mindpalace.app.R
 import com.mindpalace.app.presentation.components.AvatarImage
 import com.mindpalace.app.presentation.components.BlogCard
 import com.mindpalace.app.presentation.components.ErrorState
 import com.mindpalace.app.presentation.components.LoadingScreen
+import com.mindpalace.app.presentation.components.LocalBottomBarSpace
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BlogScreen(
     modifier: Modifier = Modifier,
-    onCreateBlogClick: () -> Unit,
     blogViewModel: BlogViewModel = hiltViewModel(),
     onBlogCLick: (String) -> Unit
 ) {
@@ -81,15 +77,6 @@ fun BlogScreen(
                                 text = "Mind Blogs", style = MaterialTheme.typography.titleSmall
                             )
                         },
-                        actions = {
-                            IconButton(onClick = { onCreateBlogClick() }) {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.sticky_note_add_line),
-                                    contentDescription = "Add Blog",
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                        },
                         colors = TopAppBarDefaults.topAppBarColors(
                             containerColor = MaterialTheme.colorScheme.background,
                             titleContentColor = MaterialTheme.colorScheme.onBackground,
@@ -103,7 +90,10 @@ fun BlogScreen(
                         .fillMaxSize()
                         .padding(top = padding.calculateTopPadding()),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
-                    contentPadding = PaddingValues(vertical = 16.dp)
+                    contentPadding = PaddingValues(
+                        top = 16.dp,
+                        bottom = 16.dp + LocalBottomBarSpace.current
+                    )
                 ) {
                     item {
                         Text(

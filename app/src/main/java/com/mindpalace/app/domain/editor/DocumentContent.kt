@@ -4,6 +4,7 @@ import BlockJson
 import MindFragmentJson
 import com.mindpalace.app.domain.model.MindBlog
 import com.mindpalace.app.domain.model.MindBlogWithUser
+import com.mohamedrejeb.ksoup.entities.KsoupEntities
 import kotlinx.serialization.json.Json
 import java.util.UUID
 
@@ -27,6 +28,20 @@ fun DocumentSnapshot.isBlank(): Boolean =
         },
         onFailure = { false }
     )
+
+private val lineEnd = Regex("<br\\s*/?>|</(p|div|li|h[1-6]|blockquote|pre)>", RegexOption.IGNORE_CASE)
+private val whitespace = Regex("\\s+")
+
+/** The first words of a document as plain text, for lists. Empty when there are none to show. */
+fun contentPreview(content: String, maxLength: Int = 200): String {
+    val blocks = decodeContent(content).getOrNull()?.blocks ?: return ""
+    val text = blocks.joinToString(" ") { it.text.replace(lineEnd, " ").replace(htmlTag, "") }
+    return KsoupEntities.decodeHtml(text)
+        .replace('\u00A0', ' ')
+        .replace(whitespace, " ")
+        .trim()
+        .take(maxLength)
+}
 
 fun blankSnapshot() = DocumentSnapshot(
     title = "",

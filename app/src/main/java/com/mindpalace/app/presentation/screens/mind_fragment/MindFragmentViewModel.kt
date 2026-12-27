@@ -2,14 +2,16 @@ package com.mindpalace.app.presentation.screens.mind_fragment
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mindpalace.app.domain.editor.DocumentKey
+import com.mindpalace.app.domain.editor.NoteDeletion
 import com.mindpalace.app.domain.usecase.mind_fragment.MindFragmentUseCases
 import com.mindpalace.app.presentation.editor.EditorSessions
 import com.mindpalace.app.presentation.editor.UnsentDocuments
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -17,14 +19,18 @@ import javax.inject.Inject
 class MindFragmentViewModel @Inject constructor(
     private val useCases: MindFragmentUseCases,
     private val sessions: EditorSessions,
-    private val unsent: UnsentDocuments
+    private val unsent: UnsentDocuments,
+    private val deletion: NoteDeletion
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<MindFragmentState>(MindFragmentState.Idle)
     val state: StateFlow<MindFragmentState> = _state
 
-    private val _events = Channel<FragmentEvent>(Channel.BUFFERED)
-    val events = _events.receiveAsFlow()
+    val undoableDelete = deletion.undoable
+    val hiddenIds = deletion.hidden
+    val events: Flow<FragmentEvent> = deletion.failures.map {
+        FragmentEvent.Failed("Could not delete the fragment. It is back in your list.")
+    }
 
     /** Nothing is saved until the user writes something in the new fragment. */
     fun newFragmentId(): String = sessions.newDocumentId()
@@ -33,34 +39,18 @@ class MindFragmentViewModel @Inject constructor(
         viewModelScope.launch {
             _state.value = MindFragmentState.Loading
             unsent.send()
+            deletion.commit()
             _state.value = fragmentListState(useCases.getAllFragments(userId))
         }
     }
 
-    fun loadFragments(userId: String) {
-        viewModelScope.launch {
-            _state.value = MindFragmentState.Loading
-            unsent.send()
-            _state.value = fragmentListState(
-                useCases.getFragmentsByCreatedAt(userId, limit = 10),
-                useCases.getFragmentsByLastOpened(userId, limit = 10)
-            )
-        }
-    }
+    /** Hides the note. It is deleted when the time to undo is over. */
+    fun deleteFragment(userId: String, fragmentId: String) =
+        deletion.request(DocumentKey(userId, fragmentId))
 
-    fun deleteFragment(userId: String, fragmentId: String) {
-        viewModelScope.launch {
-            useCases.deleteFragment(userId, fragmentId).fold(
-                onSuccess = {
-                    val list = _state.value as? MindFragmentState.SuccessList ?: return@fold
-                    _state.value = list.copy(
-                        createdList = list.createdList.filterNot { it.id == fragmentId }
-                    )
-                },
-                onFailure = {
-                    _events.send(FragmentEvent.Failed("Could not delete the note. Try again."))
-                }
-            )
-        }
+    fun undoDelete() = deletion.undo()
+
+    fun finishDelete() {
+        viewModelScope.launch { deletion.commit() }
     }
 }

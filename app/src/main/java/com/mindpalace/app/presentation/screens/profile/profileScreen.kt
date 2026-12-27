@@ -56,6 +56,7 @@ import com.mindpalace.app.core.convertTimestampToHumanReadableFormat
 import com.mindpalace.app.core.formatCustomDateTime
 import com.mindpalace.app.presentation.components.AvatarImage
 import com.mindpalace.app.presentation.components.LoadingScreen
+import com.mindpalace.app.presentation.components.LocalBottomBarSpace
 import io.github.jan.supabase.auth.auth
 
 
@@ -150,7 +151,10 @@ fun ProfileScreen(
                         .padding(top = padding.calculateTopPadding()),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    contentPadding = PaddingValues(vertical = 16.dp)
+                    contentPadding = PaddingValues(
+                        top = 16.dp,
+                        bottom = 16.dp + LocalBottomBarSpace.current
+                    )
                 ) {
                     item {
                         // Avatar & basic info

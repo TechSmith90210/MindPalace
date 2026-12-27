@@ -8,11 +8,15 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -20,6 +24,8 @@ import androidx.navigation.compose.rememberNavController
 import com.google.accompanist.navigation.animation.AnimatedNavHost
 import com.mindpalace.app.core.SupabaseClient
 import com.mindpalace.app.presentation.components.BottomNavBar
+import com.mindpalace.app.presentation.components.LocalBottomBarSpace
+import com.mindpalace.app.presentation.components.recordInto
 import com.mindpalace.app.presentation.screens.all_fragments.AllFragmentsScreen
 import com.mindpalace.app.presentation.screens.blog.BlogScreen
 import com.mindpalace.app.presentation.screens.blog.BlogViewModel
@@ -62,104 +68,115 @@ fun RootScreen(
             currentRoute?.startsWith("profile_screen/") == true
 
 
+    val screenLayer = rememberGraphicsLayer()
+
     Scaffold(
         bottomBar = {
             if (showBottomBar) {
                 BottomNavBar(
                     navController = bottomNavController,
-                    currentUserId = currentUserId ?: ""
+                    content = screenLayer,
+                    currentUserId = currentUserId ?: "",
+                    onCreateNote = ::openNewFragment,
+                    onCreateBlog = ::openNewBlog
                 )
             }
         },
-        content = {
-            AnimatedNavHost(
-                navController = bottomNavController,
-                startDestination = "home_screen",
-                // Consumed so that the screens' own top bars do not add the system bar space again.
-                modifier = Modifier
-                    .padding(it)
-                    .consumeWindowInsets(it)
-            ) {
-                composable("home_screen") {
-                    HomeScreen(
-                        onFragmentClick = { id ->
-                            bottomNavController.navigate("mind_fragment_editor/$id")
-                        },
-                        onCreateFragmentClick = {
-                            openNewFragment()
-                        },
-                        onViewMoreClick = {
-                            bottomNavController.navigate("all_fragments_screen")
-                        }
-                    )
-                }
-                composable("search_screen") {
-                    SearchScreen(
-                        onOpenNote = { id ->
-                            bottomNavController.navigate("mind_fragment_editor/$id")
-                        },
-                        onOpenBlog = { id ->
-                            bottomNavController.navigate("mind_blog_editor/$id")
-                        }
-                    )
-                }
-                composable("blogs_screen") {
-                    BlogScreen(
-                        Modifier,
-                        onCreateBlogClick = {
-                            openNewBlog()
-                        },
-                        onBlogCLick = { id ->
-                            bottomNavController.navigate("mind_blog_editor/$id")
-                        }
-                    )
-                }
-                composable("profile_screen/{id}") { backStackEntry ->
-                    val id = backStackEntry.arguments?.getString("id")
-
-                    val viewModel: ProfileViewModel = hiltViewModel()
-                    ProfileScreen(
-                        userId = id,
-                        profileViewModel = viewModel,
-                        onClickUserBlog = { id ->
-                            bottomNavController.navigate("mind_blog_editor/$id")
-                        },
-                        onSignOut = {
-                            onNavigateToSplashScreen()
-                        },
-                        onCreateBlog = {
-                            openNewBlog()
-                        },
-                        onClickEditProfile = {
-                            bottomNavController.navigate("edit_profile_screen")
-                        },
-                        onNavigateBack = { bottomNavController.popBackStack() }
-                    )
-                }
-                composable("mind_fragment_editor/{id}") { backStackEntry ->
-                    val id = backStackEntry.arguments?.getString("id")
-                    if (id != null) {
-                        MindFragmentEditorScreen(
-                            id = id,
-                            onNavigateBack = { bottomNavController.popBackStack() })
-                    } else {
-                        bottomNavController.navigate("profile_screen")
-                    }
-                }
-                composable("mind_blog_editor/{id}") { backStackEntry ->
-                    val id = backStackEntry.arguments?.getString("id")
-                    if (id != null) {
-                        MindBlogEditorScreen(
-                            blogId = id,
-                            onNavigateBack = { bottomNavController.popBackStack() },
-                            onClickAuthor = { id ->
-                                bottomNavController.navigate("profile_screen/$id")
+        content = { padding ->
+            // Tab screens draw behind the bar and leave this space at the end of their content.
+            val barSpace = if (showBottomBar) padding.calculateBottomPadding() else 0.dp
+            CompositionLocalProvider(LocalBottomBarSpace provides barSpace) {
+                AnimatedNavHost(
+                    navController = bottomNavController,
+                    startDestination = "home_screen",
+                    // Consumed so that the screens' own top bars do not add the system bar space again.
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .recordInto(screenLayer)
+                        .padding(
+                            top = padding.calculateTopPadding(),
+                            bottom = if (showBottomBar) 0.dp else padding.calculateBottomPadding()
+                        )
+                        .consumeWindowInsets(padding)
+                ) {
+                    composable("home_screen") {
+                        HomeScreen(
+                            userId = currentUserId ?: "",
+                            onFragmentClick = { id ->
+                                bottomNavController.navigate("mind_fragment_editor/$id")
+                            },
+                            onCreateFragmentClick = {
+                                openNewFragment()
+                            },
+                            onAllFragmentsClick = {
+                                bottomNavController.navigate("all_fragments_screen")
                             }
-                            )
-                    } else {
-                        bottomNavController.popBackStack()
+                        )
                     }
-                }
+                    composable("search_screen") {
+                        SearchScreen(
+                            onOpenNote = { id ->
+                                bottomNavController.navigate("mind_fragment_editor/$id")
+                            },
+                            onOpenBlog = { id ->
+                                bottomNavController.navigate("mind_blog_editor/$id")
+                            }
+                        )
+                    }
+                    composable("blogs_screen") {
+                        BlogScreen(
+                            Modifier,
+                            onBlogCLick = { id ->
+                                bottomNavController.navigate("mind_blog_editor/$id")
+                            }
+                        )
+                    }
+                    composable("profile_screen/{id}") { backStackEntry ->
+                        val id = backStackEntry.arguments?.getString("id")
+
+                        val viewModel: ProfileViewModel = hiltViewModel()
+                        ProfileScreen(
+                            userId = id,
+                            profileViewModel = viewModel,
+                            onClickUserBlog = { id ->
+                                bottomNavController.navigate("mind_blog_editor/$id")
+                            },
+                            onSignOut = {
+                                onNavigateToSplashScreen()
+                            },
+                            onCreateBlog = {
+                                openNewBlog()
+                            },
+                            onClickEditProfile = {
+                                bottomNavController.navigate("edit_profile_screen")
+                            },
+                            onNavigateBack = { bottomNavController.popBackStack() }
+                        )
+                    }
+                    composable("mind_fragment_editor/{id}") { backStackEntry ->
+                        val id = backStackEntry.arguments?.getString("id")
+                        if (id != null) {
+                            MindFragmentEditorScreen(
+                                id = id,
+                                onNavigateBack = { bottomNavController.popBackStack() })
+                        } else {
+                            bottomNavController.navigate("profile_screen")
+                        }
+                    }
+                    composable("mind_blog_editor/{id}") { backStackEntry ->
+                        val id = backStackEntry.arguments?.getString("id")
+                        if (id != null) {
+                            MindBlogEditorScreen(
+                                blogId = id,
+                                onNavigateBack = { bottomNavController.popBackStack() },
+                                onClickAuthor = { id ->
+                                    bottomNavController.navigate("profile_screen/$id")
+                                }
+                                )
+                        } else {
+                            bottomNavController.popBackStack()
+                        }
+                    }
 //                composable("settings_screen") {
 //                    SettingsScreen(
 //                        Modifier,
@@ -169,39 +186,40 @@ fun RootScreen(
 //                        }
 //                    )
 //                }
-                composable(
-                    "edit_profile_screen",
-                    enterTransition = {
-                        slideInHorizontally(initialOffsetX = { it }) + fadeIn()
-                    },
-                    exitTransition = {
-                        slideOutHorizontally(targetOffsetX = { -it }) + fadeOut()
-                    },
-                    popEnterTransition = {
-                        slideInHorizontally(initialOffsetX = { -it }) + fadeIn()
-                    },
-                    popExitTransition = {
-                        slideOutHorizontally(targetOffsetX = { it }) + fadeOut()
-                    }
-                ) {
-                    EditProfileScreen(
-                        onBackClick = {
-                            bottomNavController.popBackStack()
-                        }
-                    )
-                }
-                composable("all_fragments_screen") {
-                    AllFragmentsScreen(
-                        onNavigateBack = { bottomNavController.navigate("home_screen") },
-                        onFragmentClick = { id ->
-                            bottomNavController.navigate("mind_fragment_editor/$id")
+                    composable(
+                        "edit_profile_screen",
+                        enterTransition = {
+                            slideInHorizontally(initialOffsetX = { it }) + fadeIn()
                         },
-                        onCreateFragmentClick = {
-                            openNewFragment()
+                        exitTransition = {
+                            slideOutHorizontally(targetOffsetX = { -it }) + fadeOut()
+                        },
+                        popEnterTransition = {
+                            slideInHorizontally(initialOffsetX = { -it }) + fadeIn()
+                        },
+                        popExitTransition = {
+                            slideOutHorizontally(targetOffsetX = { it }) + fadeOut()
                         }
-                    )
-                }
+                    ) {
+                        EditProfileScreen(
+                            onBackClick = {
+                                bottomNavController.popBackStack()
+                            }
+                        )
+                    }
+                    composable("all_fragments_screen") {
+                        AllFragmentsScreen(
+                            onNavigateBack = { bottomNavController.popBackStack() },
+                            onFragmentClick = { id ->
+                                bottomNavController.navigate("mind_fragment_editor/$id")
+                            },
+                            onCreateFragmentClick = {
+                                openNewFragment()
+                            }
+                        )
+                    }
 
+                }
             }
         }
     )

@@ -13,11 +13,41 @@ private val LightColors = lightColorScheme(
     secondary = Color(0xFF655560),      // Secondary - Muted Purple
     background = Color(0xFFFCF7FF),     // Background - Soft White
     surface = Color(0xFFF5F5F5),        // Surface - Very Light Gray
-    onPrimary = Color(0xFFFCF7FF),      // TextPrimary - Dark Gray
-    onSecondary = Color(0xFFF2EFF2),    // TextSecondary - Muted Gray
+    onPrimary = Color(0xFFFCF7FF),      // Text on primary
+    onSecondary = Color(0xFFF2EFF2),    // Text on secondary
     tertiary = Color(0xFFA4969B),       // Accent - Soft Purple
     outline = Color(0xFFD3D3D3),        // borders - Muted Gray
     outlineVariant = Color(0xFFC4CAD0), // disabled - Faded Gray
+    // Text. Softer text still has to be readable on background and surface.
+    onBackground = Color(0xFF2C2C2C),
+    onSurface = Color(0xFF2C2C2C),
+    onSurfaceVariant = Color(0xFF574F56),
+    onTertiary = Color(0xFF2C2C2C),
+    // Tinted areas, such as chips and floating buttons
+    primaryContainer = Color(0xFFE9DFE7),
+    onPrimaryContainer = Color(0xFF2C2C2C),
+    secondaryContainer = Color(0xFFE9DFE7),
+    onSecondaryContainer = Color(0xFF2C2C2C),
+    tertiaryContainer = Color(0xFFEFE7EC),
+    onTertiaryContainer = Color(0xFF2C2C2C),
+    // Panels, from flat to raised: cards, menus, sheets and dialogs
+    surfaceVariant = Color(0xFFEDE7EB),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFF9F5F9),
+    surfaceContainer = Color(0xFFF5F1F5),
+    surfaceContainerHigh = Color(0xFFF1ECF0),
+    surfaceContainerHighest = Color(0xFFEDE7EB),
+    surfaceBright = Color(0xFFFCF7FF),
+    surfaceDim = Color(0xFFDDD6DB),
+    // Snackbars
+    inverseSurface = Color(0xFF2C2C2C),
+    inverseOnSurface = Color(0xFFFCF7FF),
+    inversePrimary = Color(0xFFD1C6CE),
+    // Errors
+    error = Color(0xFFA8323A),
+    onError = Color(0xFFFCF7FF),
+    errorContainer = Color(0xFFF6DEDF),
+    onErrorContainer = Color(0xFF5C151B),
 )
 
 // Dark theme colors
@@ -31,6 +61,31 @@ private val DarkColors = darkColorScheme(
     tertiary = Color(0xFFB9A9B0),       // Softer version of accent for dark mode
     outline = Color(0xFF4D4D4D),        // Dark muted gray for borders
     outlineVariant = Color(0xFF5E5E5E), // Slightly brighter for disabled state
+    onBackground = Color(0xFFFCF7FF),
+    onSurface = Color(0xFFFCF7FF),
+    onSurfaceVariant = Color(0xFFCBC1C8),
+    onTertiary = Color(0xFF2C2C2C),
+    primaryContainer = Color(0xFF40383E),
+    onPrimaryContainer = Color(0xFFFCF7FF),
+    secondaryContainer = Color(0xFF40383E),
+    onSecondaryContainer = Color(0xFFFCF7FF),
+    tertiaryContainer = Color(0xFF383137),
+    onTertiaryContainer = Color(0xFFFCF7FF),
+    surfaceVariant = Color(0xFF383337),
+    surfaceContainerLowest = Color(0xFF141414),
+    surfaceContainerLow = Color(0xFF222022),
+    surfaceContainer = Color(0xFF282528),
+    surfaceContainerHigh = Color(0xFF302C2F),
+    surfaceContainerHighest = Color(0xFF383337),
+    surfaceBright = Color(0xFF423C41),
+    surfaceDim = Color(0xFF1A1A1A),
+    inverseSurface = Color(0xFFEDE7EB),
+    inverseOnSurface = Color(0xFF2C2C2C),
+    inversePrimary = Color(0xFF655560),
+    error = Color(0xFFF2A7AC),
+    onError = Color(0xFF4A1015),
+    errorContainer = Color(0xFF6B2429),
+    onErrorContainer = Color(0xFFF9DCDE),
 )
 
 @Composable

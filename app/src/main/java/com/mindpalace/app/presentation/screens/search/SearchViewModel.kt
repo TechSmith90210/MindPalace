@@ -2,6 +2,7 @@ package com.mindpalace.app.presentation.screens.search
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mindpalace.app.domain.editor.NoteDeletion
 import com.mindpalace.app.domain.model.MindBlogWithUser
 import com.mindpalace.app.domain.model.MindFragmentSummary
 import com.mindpalace.app.domain.usecase.auth.GetCurrentUserUseCase
@@ -31,7 +32,8 @@ class SearchViewModel @Inject constructor(
     private val getCurrentUser: GetCurrentUserUseCase,
     private val fragments: MindFragmentUseCases,
     private val blogs: MindBlogUseCases,
-    private val unsent: UnsentDocuments
+    private val unsent: UnsentDocuments,
+    private val deletion: NoteDeletion
 ) : ViewModel() {
     private val _state = MutableStateFlow<SearchState>(SearchState.Loading)
     val state: StateFlow<SearchState> = _state.asStateFlow()
@@ -41,6 +43,7 @@ class SearchViewModel @Inject constructor(
         viewModelScope.launch {
             if (_state.value !is SearchState.Ready) _state.value = SearchState.Loading
             unsent.send()
+            deletion.commit()
             _state.value = try {
                 val userId = getCurrentUser.invoke()?.id ?: error("No signed-in user")
                 SearchState.Ready(
