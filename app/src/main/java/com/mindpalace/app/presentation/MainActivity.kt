@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
 import androidx.navigation.compose.rememberNavController
+import com.mindpalace.app.presentation.components.MessageArea
 import com.mindpalace.app.presentation.navigation.MindNavigator
 import com.mindpalace.app.presentation.screens.onboarding.splash.LOADER_DELAY_MILLIS
 import com.mindpalace.app.presentation.theme.MindPalaceTheme
@@ -55,11 +56,13 @@ class MainActivity : ComponentActivity() {
                 val navController = rememberNavController()
 
                 // Passing everything into the NotesApp composable
-                MindNavigator(
-                    navController = navController,
-                    onStarted = { started = true },
-                    modifier = Modifier.fillMaxSize()
-                )
+                MessageArea {
+                    MindNavigator(
+                        navController = navController,
+                        onStarted = { started = true },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
             }
         }
     }

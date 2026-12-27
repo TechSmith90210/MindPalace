@@ -22,6 +22,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.google.accompanist.navigation.animation.AnimatedNavHost
+import com.mindpalace.app.presentation.components.MessageSpace
 import com.mindpalace.app.core.SupabaseClient
 import com.mindpalace.app.presentation.components.BottomNavBar
 import com.mindpalace.app.presentation.components.LocalBottomBarSpace
@@ -88,6 +89,7 @@ fun RootScreen(
         content = { padding ->
             // Tab screens draw behind the bar and leave this space at the end of their content.
             val barSpace = if (showBottomBar) padding.calculateBottomPadding() else 0.dp
+            MessageSpace(barSpace)
             CompositionLocalProvider(LocalBottomBarSpace provides barSpace) {
                 AnimatedNavHost(
                     navController = bottomNavController,

@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -30,6 +29,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import com.mindpalace.app.presentation.components.PalaceDialog
 import com.mindpalace.app.domain.editor.DocumentSaver
 import com.mindpalace.app.domain.editor.DocumentSnapshot
 import com.mindpalace.app.domain.editor.SaveStatus
@@ -177,21 +177,15 @@ fun EditorUnavailable(
         }
     }
     if (state is EditorState.Conflict) {
-        AlertDialog(
-            onDismissRequest = onNavigateBack,
-            title = { Text("Unsaved changes") },
-            text = {
-                Text(
-                    "This device has unsaved changes, and the saved document has changed since " +
-                        "they were made. Choosing one discards the other."
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { onResolveConflict(true) }) { Text("Keep my changes") }
-            },
-            dismissButton = {
-                TextButton(onClick = { onResolveConflict(false) }) { Text("Use saved version") }
-            }
+        PalaceDialog(
+            title = "Which copy do you want?",
+            text = "This device has unsaved changes, and the saved document has changed since " +
+                "they were made. Choosing one discards the other.",
+            confirm = "Keep my changes",
+            onConfirm = { onResolveConflict(true) },
+            dismiss = "Use saved version",
+            onDismiss = { onResolveConflict(false) },
+            onLeave = onNavigateBack
         )
     }
 }

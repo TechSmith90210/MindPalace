@@ -44,6 +44,9 @@ fun parseStoredTime(input: String, zone: ZoneId = ZoneId.systemDefault()): Zoned
         }
     }.getOrNull()
 
+/** Such as "9:41 am". */
+val timeOfDay: DateTimeFormatter = DateTimeFormatter.ofPattern("h:mm a")
+
 /** Such as "Monday 28 December", with the year when it is not the year of [today]. */
 fun longDay(time: ZonedDateTime, today: LocalDate = LocalDate.now(time.zone)): String =
     time.format(

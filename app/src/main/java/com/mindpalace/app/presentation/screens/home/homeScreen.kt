@@ -1,7 +1,6 @@
 package com.mindpalace.app.presentation.screens.home
 
 import android.provider.Settings
-import android.widget.Toast
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -71,6 +70,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.mindpalace.app.presentation.components.LocalMessages
 import com.mindpalace.app.R
 import com.mindpalace.app.domain.home.HomeContent
 import com.mindpalace.app.presentation.components.DaySpace
@@ -92,7 +92,6 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 private const val THEME_COLOUR_MILLIS = 1_000L
 private const val FADE_MILLIS = 300
@@ -124,11 +123,10 @@ fun HomeScreen(
     }
 
     val context = LocalContext.current
+    val messages = LocalMessages.current
     LaunchedEffect(Unit) {
         viewModel.refreshFailures.collect {
-            Toast.makeText(
-                context, "Could not refresh. Check your connection.", Toast.LENGTH_LONG
-            ).show()
+            messages.show("Could not refresh. Check your connection.", problem = true)
         }
     }
 

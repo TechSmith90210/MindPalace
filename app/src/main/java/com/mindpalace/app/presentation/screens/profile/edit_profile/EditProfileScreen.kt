@@ -2,17 +2,16 @@
 
 package com.mindpalace.app.presentation.screens.profile.edit_profile
 
-import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.mindpalace.app.presentation.components.LocalMessages
 import com.mindpalace.app.R
 import com.mindpalace.app.presentation.components.AppTextField
 import com.mindpalace.app.presentation.components.AvatarImage
@@ -31,18 +30,18 @@ fun EditProfileScreen(
     val state by profileViewModel.state.collectAsState()
     val action by profileViewModel.action.collectAsState()
     val isUpdating = action == ProfileAction.Working
-    val context = LocalContext.current
+    val messages = LocalMessages.current
 
     // A failed save leaves the form as typed.
     LaunchedEffect(action) {
-        val message = when (val current = action) {
-            ProfileAction.Updated -> "Profile updated!"
-            is ProfileAction.Failed -> current.message
+        val current = action
+        when (current) {
+            ProfileAction.Updated -> messages.show("Profile updated")
+            is ProfileAction.Failed -> messages.show(current.message, problem = true)
             else -> return@LaunchedEffect
         }
-        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
         profileViewModel.actionHandled()
-        if (message == "Profile updated!") profileViewModel.fetchCurrentUser()
+        if (current == ProfileAction.Updated) profileViewModel.fetchCurrentUser()
     }
 
     LaunchedEffect(Unit) { profileViewModel.fetchCurrentUser() }

@@ -3,18 +3,16 @@ package com.mindpalace.app.presentation.components
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.speech.RecognizerIntent
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
 
 const val QUESTION = "What’s on your mind?"
 
 /** Returns a function that listens and gives the words to [onSpoken]. */
 @Composable
 fun rememberSpeech(onSpoken: (String) -> Unit): () -> Unit {
-    val context = LocalContext.current
+    val messages = LocalMessages.current
     val speech = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -27,9 +25,7 @@ fun rememberSpeech(onSpoken: (String) -> Unit): () -> Unit {
         try {
             speech.launch(listenIntent)
         } catch (_: ActivityNotFoundException) {
-            Toast.makeText(
-                context, "This phone has no app that turns speech into text.", Toast.LENGTH_LONG
-            ).show()
+            messages.show("This phone has no app that turns speech into text.", problem = true)
         }
     }
 }

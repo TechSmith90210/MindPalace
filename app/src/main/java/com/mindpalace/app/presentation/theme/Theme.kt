@@ -39,10 +39,10 @@ private val LightColors = lightColorScheme(
     surfaceContainerHighest = Color(0xFFEDE7EB),
     surfaceBright = Color(0xFFFCF7FF),
     surfaceDim = Color(0xFFDDD6DB),
-    // Snackbars
-    inverseSurface = Color(0xFF2C2C2C),
+    // Messages over the app, in the plum of the ground of Home in both themes
+    inverseSurface = Color(0xFF4C3F48),
     inverseOnSurface = Color(0xFFFCF7FF),
-    inversePrimary = Color(0xFFD1C6CE),
+    inversePrimary = Color(0xFFF0D9E6),
     // Errors
     error = Color(0xFFA8323A),
     onError = Color(0xFFFCF7FF),
@@ -79,9 +79,9 @@ private val DarkColors = darkColorScheme(
     surfaceContainerHighest = Color(0xFF383337),
     surfaceBright = Color(0xFF423C41),
     surfaceDim = Color(0xFF1A1A1A),
-    inverseSurface = Color(0xFFEDE7EB),
-    inverseOnSurface = Color(0xFF2C2C2C),
-    inversePrimary = Color(0xFF655560),
+    inverseSurface = Color(0xFF564A53),
+    inverseOnSurface = Color(0xFFFCF7FF),
+    inversePrimary = Color(0xFFF0D9E6),
     error = Color(0xFFF2A7AC),
     onError = Color(0xFF4A1015),
     errorContainer = Color(0xFF6B2429),

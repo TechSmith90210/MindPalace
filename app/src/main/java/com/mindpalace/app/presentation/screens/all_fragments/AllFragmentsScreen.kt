@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,10 +27,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
@@ -47,9 +45,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import android.widget.Toast
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import com.mindpalace.app.presentation.components.MessageSpace
+import com.mindpalace.app.presentation.components.LocalMessages
 import com.mindpalace.app.presentation.components.ErrorState
 import com.mindpalace.app.presentation.screens.mind_fragment.FragmentEvent
 import androidx.compose.ui.res.painterResource
@@ -87,28 +86,26 @@ fun AllFragmentsScreen(
         mindFragmentViewModel.getAllFragments(userId = currentUserId.toString())
     }
 
-    val context = LocalContext.current
+    val messages = LocalMessages.current
     LaunchedEffect(Unit) {
         mindFragmentViewModel.events.collect { event ->
             if (event is FragmentEvent.Failed) {
-                Toast.makeText(context, event.message, Toast.LENGTH_LONG).show()
+                messages.show(event.message, problem = true)
             }
         }
     }
 
     val hiddenIds by mindFragmentViewModel.hiddenIds.collectAsState()
     val undoableDelete by mindFragmentViewModel.undoableDelete.collectAsState()
-    val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(undoableDelete) {
         if (undoableDelete == null) return@LaunchedEffect
-        val result = snackbarHostState.showSnackbar(
-            message = "Fragment deleted",
-            actionLabel = "Undo",
-            duration = SnackbarDuration.Long
-        )
-        if (result == SnackbarResult.ActionPerformed) mindFragmentViewModel.undoDelete()
+        if (messages.offer("Fragment deleted", action = "Undo")) mindFragmentViewModel.undoDelete()
         else mindFragmentViewModel.finishDelete()
     }
+
+    // Above the button for a new fragment.
+    val navigationBar = WindowInsets.navigationBars.getBottom(LocalDensity.current)
+    MessageSpace(with(LocalDensity.current) { navigationBar.toDp() } + 76.dp)
 
     when (state) {
         is MindFragmentState.Loading -> {
@@ -246,7 +243,6 @@ fun AllFragmentsScreen(
                         }
                     }
                 },
-                snackbarHost = { SnackbarHost(snackbarHostState) },
                 floatingActionButton = {
                     FloatingActionButton(
                         onClick = { onCreateFragmentClick() },

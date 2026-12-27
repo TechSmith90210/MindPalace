@@ -11,7 +11,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -24,7 +23,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -36,26 +34,18 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -75,9 +65,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -85,9 +73,11 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
-import androidx.compose.ui.window.DialogWindowProvider
-import androidx.core.view.WindowCompat
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.mindpalace.app.core.timeOfDay
+import com.mindpalace.app.presentation.components.MessageSpace
+import com.mindpalace.app.presentation.components.PalaceSheet
+import com.mindpalace.app.presentation.components.PalaceDialog
 import com.mindpalace.app.R
 import com.mindpalace.app.core.longDay
 import com.mindpalace.app.core.parseStoredTime
@@ -110,9 +100,7 @@ import com.mindpalace.app.presentation.screens.home.nearHill
 import com.mindpalace.app.presentation.theme.FragmentPageTheme
 import com.mohamedrejeb.richeditor.model.RichTextState
 import com.mohamedrejeb.richeditor.model.rememberRichTextState
-import kotlinx.coroutines.launch
 import java.time.ZonedDateTime
-import java.time.format.DateTimeFormatter
 import kotlin.math.max
 
 /** One dark page, with the hills and the date below the words. */
@@ -224,6 +212,9 @@ private fun FragmentPage(
             index + 1, if (below) fromBottom - layout.viewportSize.height else 0
         )
     }
+
+    // Messages stay above the tools.
+    MessageSpace(if (writing) keyboardHeight + 68.dp else 0.dp)
 
     // Kept, because the page loses the focus while Android listens.
     var speakInto by rememberSaveable { mutableStateOf<String?>(null) }
@@ -359,36 +350,27 @@ private fun FragmentPage(
     }
 
     if (showMenu) {
-        FragmentMenu(
-            written,
-            onDelete = {
-                showMenu = false
+        PalaceSheet(onDismiss = { showMenu = false }) {
+            if (written != null) {
+                Heading("Written", "${longDay(written)}, ${written.format(timeOfDay)}")
+            }
+            Action(R.drawable.delete_bin_6_line, "Delete fragment", danger = true) {
                 askToDelete = true
-            },
-            onDismiss = { showMenu = false }
-        )
+            }
+        }
     }
     if (askToDelete) {
-        AlertDialog(
-            onDismissRequest = { askToDelete = false },
-            title = {
-                Text("Delete this fragment?", style = MaterialTheme.typography.headlineSmall)
+        PalaceDialog(
+            title = "Delete this fragment?",
+            text = "It is deleted for good. You can’t undo this.",
+            confirm = "Delete",
+            onConfirm = {
+                askToDelete = false
+                onDelete()
             },
-            text = { Text("It is deleted for good. You can’t undo this.") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        askToDelete = false
-                        onDelete()
-                    },
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = MaterialTheme.colorScheme.error
-                    )
-                ) { Text("Delete") }
-            },
-            dismissButton = {
-                TextButton(onClick = { askToDelete = false }) { Text("Keep it") }
-            }
+            dismiss = "Keep it",
+            onDismiss = { askToDelete = false },
+            danger = true
         )
     }
 }
@@ -486,66 +468,6 @@ private fun SignedHills(written: ZonedDateTime?, navigationBar: Dp, modifier: Mo
     }
 }
 
-/** Only as high as what is in it. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun FragmentMenu(written: ZonedDateTime?, onDelete: () -> Unit, onDismiss: () -> Unit) {
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val scope = rememberCoroutineScope()
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheet,
-        containerColor = MaterialTheme.colorScheme.surfaceContainer
-    ) {
-        // The sheet has its own window, which follows the theme of the phone and not this page.
-        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
-        SideEffect {
-            window?.let {
-                val bars = WindowCompat.getInsetsController(it, it.decorView)
-                bars.isAppearanceLightStatusBars = false
-                bars.isAppearanceLightNavigationBars = false
-            }
-        }
-        if (written != null) {
-            Column(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp)) {
-                Text(
-                    "Written",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    "${longDay(written)}, ${written.format(timeOfDay)}",
-                    style = MaterialTheme.typography.titleSmall
-                )
-            }
-        }
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clickable(role = Role.Button) {
-                    scope.launch { sheet.hide() }.invokeOnCompletion { onDelete() }
-                }
-                .heightIn(min = 60.dp)
-                .padding(horizontal = 24.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Icon(
-                painterResource(R.drawable.delete_bin_6_line),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.error,
-                modifier = Modifier.size(22.dp)
-            )
-            Text(
-                "Delete fragment",
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.error
-            )
-        }
-        Spacer(Modifier.height(8.dp))
-    }
-}
-
 private fun EditorFields.isEmpty() =
     blocks.all { blockStates[it.id]?.annotatedString?.text.isNullOrBlank() }
 
@@ -574,6 +496,5 @@ private object LastAtBottom : Arrangement.Vertical {
     }
 }
 
-private val timeOfDay = DateTimeFormatter.ofPattern("h:mm a")
 private val SIDE = 20.dp
 private val HILLS_HEIGHT = 226.dp

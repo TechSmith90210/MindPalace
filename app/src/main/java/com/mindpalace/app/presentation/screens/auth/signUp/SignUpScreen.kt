@@ -6,7 +6,6 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -26,8 +25,6 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -49,6 +46,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
+import com.mindpalace.app.presentation.components.LocalMessages
 import com.mindpalace.app.R
 import com.mindpalace.app.presentation.components.AppTextField
 import com.mindpalace.app.presentation.components.LoadingScreen
@@ -70,7 +68,7 @@ fun SignUpScreen(
     var errorMessage by remember { mutableStateOf("") }
 
     val signUpState by viewModel.signupState.collectAsState()
-    val snackbarHostState = remember { SnackbarHostState() }
+    val messages = LocalMessages.current
 
     fun onSignUpClick(email: String, password: String, confirmPassword: String) {
         when {
@@ -105,7 +103,7 @@ fun SignUpScreen(
             is SignupState.OnBoard -> onNavigateToOnboarding()
 
             is SignupState.Error -> {
-                snackbarHostState.showSnackbar((signUpState as SignupState.Error).message)
+                messages.show((signUpState as SignupState.Error).message, problem = true)
             }
 
             else -> Unit
@@ -143,8 +141,7 @@ fun SignUpScreen(
                     }
                 }
             )
-        },
-        snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
+        }
     ) { innerPadding ->
         if (signUpState is SignupState.Loading) {
             LoadingScreen()
@@ -267,7 +264,7 @@ fun SignUpScreen(
 
                 if (errorMessage.isNotEmpty()) {
                     LaunchedEffect(errorMessage) {
-                        snackbarHostState.showSnackbar(errorMessage)
+                        messages.show(errorMessage, problem = true)
                         errorMessage = ""
                     }
                 }

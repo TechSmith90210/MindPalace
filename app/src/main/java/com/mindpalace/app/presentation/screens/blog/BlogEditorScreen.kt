@@ -1,49 +1,27 @@
 package com.mindpalace.app.presentation.screens.blog
 
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AlertDialogDefaults
-import androidx.compose.material3.BasicAlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeTopAppBar
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MediumTopAppBar
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -60,6 +38,11 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.mindpalace.app.core.timeOfDay
+import com.mindpalace.app.core.parseStoredTime
+import com.mindpalace.app.core.longDay
+import com.mindpalace.app.presentation.components.PalaceSheet
+import com.mindpalace.app.presentation.components.PalaceDialog
 import com.mindpalace.app.R
 import com.mindpalace.app.core.formatCustomDateTime
 import com.mindpalace.app.presentation.components.AvatarImage
@@ -71,7 +54,6 @@ import com.mindpalace.app.presentation.editor.EditorFields
 import com.mindpalace.app.presentation.editor.EditorState
 import com.mindpalace.app.presentation.editor.EditorUnavailable
 import com.mindpalace.app.presentation.editor.SaveStatusRow
-import com.mohamedrejeb.richeditor.model.RichTextState
 import com.mohamedrejeb.richeditor.model.rememberRichTextState
 
 
@@ -109,9 +91,6 @@ fun MindBlogEditorScreen(
 
     if (saver != null) AutoSave(fields, saver)
 
-    var sheetState = rememberModalBottomSheetState(
-        skipPartiallyExpanded = false,
-    )
     var showBottomSheet by remember { mutableStateOf(false) }
 
     var showDialog by remember { mutableStateOf(false) }
@@ -304,155 +283,43 @@ fun MindBlogEditorScreen(
                 }
             }
             if (showBottomSheet) {
-                ModalBottomSheet(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .systemBarsPadding(),
-                    containerColor = MaterialTheme.colorScheme.background,
-                    onDismissRequest = {
-                        showBottomSheet = false
-                    },
-                    sheetState = sheetState
-                ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 18.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(9.dp), modifier = Modifier.fillMaxWidth().border(
-                                0.5.dp,
-                                MaterialTheme.colorScheme.outline,
-                                RoundedCornerShape(9.dp)
-                            )
-
-                        ) {
-                            ListItem(
-                                modifier = Modifier.clickable {
-                                    showDialog = true
-
-                                }, colors = ListItemDefaults.colors(
-                                    containerColor = MaterialTheme.colorScheme.surface,
-                                ), headlineContent = {
-                                    Text(
-                                        "Delete Blog",
-                                        style = MaterialTheme.typography.labelLarge,
-                                    )
-                                }, leadingContent = {
-                                    Icon(
-                                        painter = painterResource(id = R.drawable.delete_bin_6_line),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                })
-                        }
-
-                        Surface(
-                            shape = RoundedCornerShape(9.dp),
-                            modifier = Modifier.fillMaxWidth().border(
-                                0.5.dp,
-                                MaterialTheme.colorScheme.outline,
-                                RoundedCornerShape(9.dp)
-                            ),
-                        ) {
-                            Column(modifier = Modifier.padding(16.dp)) {
-                                Text(
-                                    text = "Blog Info",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-
-                                Spacer(modifier = Modifier.height(12.dp))
-
-                                Row(modifier = Modifier.fillMaxWidth()) {
-                                    Text(
-                                        text = "Created:",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    Text(
-                                        text = formatCustomDateTime(blog.publishDate),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                }
-                            }
-                        }
+                PalaceSheet(onDismiss = { showBottomSheet = false }) {
+                    parseStoredTime(blog.publishDate)?.let {
+                        val label = if (isDraft) "Started" else "Published"
+                        Heading(label, "${longDay(it)}, ${it.format(timeOfDay)}")
+                    }
+                    Action(R.drawable.delete_bin_6_line, "Delete blog", danger = true) {
+                        showDialog = true
                     }
                 }
-
             }
             if (showPublishDialog) {
-                AlertDialog(
-                    onDismissRequest = { showPublishDialog = false },
-                    title = { Text("Publish this blog?") },
-                    text = {
-                        Text(
-                            "Everyone will be able to read it. Changes you make later are " +
-                                "public as soon as they are saved."
-                        )
+                PalaceDialog(
+                    title = "Publish this blog?",
+                    text = "Everyone will be able to read it. Changes you make later are " +
+                        "public as soon as they are saved.",
+                    confirm = "Publish",
+                    onConfirm = {
+                        showPublishDialog = false
+                        viewModel.publish()
                     },
-                    confirmButton = {
-                        TextButton(onClick = {
-                            showPublishDialog = false
-                            viewModel.publish()
-                        }) { Text("Publish") }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { showPublishDialog = false }) { Text("Cancel") }
-                    }
+                    dismiss = "Not yet",
+                    onDismiss = { showPublishDialog = false }
                 )
             }
             if (showDialog) {
-                BasicAlertDialog(onDismissRequest = { showDialog = false }, content = {
-                    Surface(
-                        modifier = Modifier
-                            .wrapContentWidth()
-                            .wrapContentHeight(),
-                        shape = MaterialTheme.shapes.medium,
-                        tonalElevation = AlertDialogDefaults.TonalElevation
-                    ) {
-                        Column(modifier = Modifier.padding(20.dp)) {
-                            Text(
-                                text = "Delete Blog?",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-
-                            Spacer(modifier = Modifier.height(12.dp))
-
-                            Text(
-                                text = "Are you sure you want to delete this Blog? This action cannot be undone.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-
-                            Spacer(modifier = Modifier.height(24.dp))
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.End
-                            ) {
-                                TextButton(onClick = { showDialog = false }) {
-                                    Text("Cancel")
-                                }
-                                Spacer(modifier = Modifier.width(8.dp))
-                                TextButton(
-                                    onClick = {
-                                        showDialog = false
-                                        onConfirmDelete()
-                                    }, colors = ButtonDefaults.textButtonColors(
-                                        contentColor = MaterialTheme.colorScheme.error
-                                    )
-                                ) {
-                                    Text("Delete")
-                                }
-                            }
-                        }
-                    }
-                })
+                PalaceDialog(
+                    title = "Delete this blog?",
+                    text = "It is deleted for good. You can’t undo this.",
+                    confirm = "Delete",
+                    onConfirm = {
+                        showDialog = false
+                        onConfirmDelete()
+                    },
+                    dismiss = "Keep it",
+                    onDismiss = { showDialog = false },
+                    danger = true
+                )
             }
         }, bottomBar = {
             val focusedState = focusBlockId?.let { blockStates[it] }
