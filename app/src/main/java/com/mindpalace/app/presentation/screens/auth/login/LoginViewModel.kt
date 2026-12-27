@@ -54,7 +54,8 @@ class LoginViewModel @Inject constructor(
         }
     }
 
-    fun dismissConfirmation() {
+    /** The message was shown, or the page about the email was left. */
+    fun handled() {
         _loginState.value = LoginState.Idle
     }
 

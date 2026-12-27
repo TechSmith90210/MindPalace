@@ -57,6 +57,11 @@ class SignupViewModel @Inject constructor(
         }
     }
 
+    /** The message was shown, or the page about the email was left. */
+    fun handled() {
+        _signupState.value = SignupState.Idle
+    }
+
     private fun stateFor(user: User) = when (user.destination()) {
         Destination.HOME -> SignupState.Success
         Destination.ONBOARDING -> SignupState.OnBoard

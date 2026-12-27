@@ -1,59 +1,86 @@
 package com.mindpalace.app.presentation.screens.auth.confirm
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.mindpalace.app.presentation.components.LocalMessages
+import com.mindpalace.app.presentation.screens.onboarding.ButtonLook
+import com.mindpalace.app.presentation.screens.onboarding.EntranceButton
+import com.mindpalace.app.presentation.screens.onboarding.EntrancePage
+import com.mindpalace.app.presentation.screens.onboarding.PageTitle
 
+/** After signing up. An address that has an account already gets no email, so it says that too. */
 @Composable
 fun ConfirmEmailScreen(
     email: String,
+    onBack: () -> Unit,
     onGoToLogin: () -> Unit,
     viewModel: ConfirmEmailViewModel = hiltViewModel()
 ) {
-    val state by viewModel.state.collectAsState()
-
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(
-            modifier = Modifier.systemBarsPadding().padding(28.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text("Check your email", style = MaterialTheme.typography.headlineMedium)
-            Text(
-                "Open the confirmation link sent to $email, then come back and sign in. " +
-                        "If you already have an account, just sign in.",
-                style = MaterialTheme.typography.bodyMedium,
-                textAlign = TextAlign.Center
+    val messages = LocalMessages.current
+    LaunchedEffect(viewModel) {
+        viewModel.sending.results.collect { result ->
+            result.fold(
+                { messages.show("Email sent") },
+                { messages.show(it.message.orEmpty(), problem = true) }
             )
-            Button(onClick = onGoToLogin, modifier = Modifier.fillMaxWidth()) {
-                Text("Go to login")
-            }
-            TextButton(
-                onClick = { viewModel.resend(email) },
-                enabled = !state.sending && state.secondsUntilResend == 0
-            ) {
-                Text(
-                    if (state.secondsUntilResend > 0) "Resend in ${state.secondsUntilResend}s"
-                    else "Resend email"
-                )
-            }
-            state.message?.let { Text(it, style = MaterialTheme.typography.labelSmall) }
         }
     }
+    CheckEmailPage(
+        "We sent a link to $email. Tap it on this phone, and you’re in.",
+        email, viewModel.sending, onBack
+    ) {
+        EntranceButton("I already have an account", onGoToLogin, ButtonLook.Plain)
+    }
+}
+
+@Composable
+fun CheckEmailPage(
+    text: String,
+    email: String,
+    sending: EmailSending,
+    onBack: () -> Unit,
+    more: @Composable () -> Unit = {}
+) {
+    val state by sending.state.collectAsState()
+    val context = LocalContext.current
+    val messages = LocalMessages.current
+    EntrancePage(onBack) {
+        PageTitle("Check your email", text)
+        EntranceButton("Open my email", {
+            if (!context.openEmailApp()) {
+                messages.show("This phone has no email app. Look in your browser.", problem = true)
+            }
+        })
+        Spacer(Modifier.height(12.dp))
+        EntranceButton(
+            if (state.secondsUntilNext > 0) "Send it again in ${state.secondsUntilNext}s"
+            else "Send it again",
+            { sending.send(email) },
+            ButtonLook.Card,
+            enabled = state.secondsUntilNext == 0,
+            busy = state.sending
+        )
+        more()
+    }
+}
+
+private fun Context.openEmailApp(): Boolean = try {
+    startActivity(
+        Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_EMAIL)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    )
+    true
+} catch (_: ActivityNotFoundException) {
+    false
 }

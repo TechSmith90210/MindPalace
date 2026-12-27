@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.mindpalace.app.R
+import com.mindpalace.app.domain.auth.SHORTEST_NAME
 import com.mindpalace.app.presentation.components.AvatarImage
 import com.mindpalace.app.presentation.components.ErrorState
 import com.mindpalace.app.presentation.components.FadeIn
@@ -61,7 +62,6 @@ import com.mindpalace.app.presentation.screens.profile.ProfileViewModel
 import com.mindpalace.app.presentation.theme.ground
 import java.util.UUID
 
-private const val SHORTEST_NAME = 8
 
 @Composable
 fun EditProfileScreen(

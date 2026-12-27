@@ -1,18 +1,18 @@
 package com.mindpalace.app.presentation
 
+import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.ui.Modifier
+import androidx.activity.viewModels
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
 import androidx.navigation.compose.rememberNavController
 import com.mindpalace.app.presentation.components.MessageArea
+import com.mindpalace.app.presentation.navigation.AuthLinkViewModel
 import com.mindpalace.app.presentation.navigation.MindNavigator
 import com.mindpalace.app.presentation.screens.onboarding.splash.LOADER_DELAY_MILLIS
 import com.mindpalace.app.presentation.theme.MindPalaceTheme
@@ -21,7 +21,8 @@ import dagger.hilt.android.AndroidEntryPoint
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
-    @OptIn(ExperimentalMaterial3Api::class)
+    private val links: AuthLinkViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // A restored activity already has its screen.
         var started = savedInstanceState != null
@@ -41,6 +42,9 @@ class MainActivity : ComponentActivity() {
             }
         }
         super.onCreate(savedInstanceState)
+        // Opening the app from the list of recent apps repeats the intent.
+        val repeated = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (savedInstanceState == null && !repeated) links.received(intent.dataString)
         enableEdgeToEdge(
             navigationBarStyle = SystemBarStyle.auto(
                 android.graphics.Color.TRANSPARENT,
@@ -59,11 +63,16 @@ class MainActivity : ComponentActivity() {
                 MessageArea {
                     MindNavigator(
                         navController = navController,
-                        onStarted = { started = true },
-                        modifier = Modifier.fillMaxSize()
+                        links = links,
+                        onStarted = { started = true }
                     )
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        links.received(intent.dataString)
     }
 }

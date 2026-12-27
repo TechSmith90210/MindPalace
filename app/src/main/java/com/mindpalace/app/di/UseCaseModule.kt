@@ -1,5 +1,11 @@
 package com.mindpalace.app.di
 
+import com.mindpalace.app.domain.usecase.auth.SendPasswordResetUseCase
+import com.mindpalace.app.domain.usecase.auth.ChangePasswordUseCase
+import com.mindpalace.app.domain.usecase.auth.OpenAuthLinkUseCase
+import com.mindpalace.app.domain.usecase.auth.SuggestNameUseCase
+import com.mindpalace.app.domain.usecase.mind_fragment.KeepFirstFragmentUseCase
+import com.mindpalace.app.domain.editor.DraftStore
 import com.mindpalace.app.domain.repository.AuthRepository
 import com.mindpalace.app.domain.repository.MindBlogRepository
 import com.mindpalace.app.domain.repository.MindFragmentRepository
@@ -28,7 +34,7 @@ import com.mindpalace.app.domain.usecase.mind_fragment.GetFragmentsByLastOpenedU
 import com.mindpalace.app.domain.usecase.mind_fragment.MindFragmentUseCases
 import com.mindpalace.app.domain.usecase.mind_fragment.UpdateFragmentUseCase
 import com.mindpalace.app.domain.usecase.user.GetUserProfileUseCase
-import com.mindpalace.app.domain.usecase.user.UpdateUserAvatarUseCase
+import com.mindpalace.app.domain.usecase.user.FinishOnboardingUseCase
 import com.mindpalace.app.domain.usecase.user.UpdateUserProfileUseCase
 import dagger.Module
 import dagger.Provides
@@ -91,8 +97,40 @@ object UseCaseModule {
 
     @Provides
     @Singleton
-    fun provideAvatarUpdateUseCase(userRepository: UserRepository): UpdateUserAvatarUseCase {
-        return UpdateUserAvatarUseCase(userRepository)
+    fun provideFinishOnboardingUseCase(userRepository: UserRepository): FinishOnboardingUseCase {
+        return FinishOnboardingUseCase(userRepository)
+    }
+
+    @Provides
+    @Singleton
+    fun provideSendPasswordResetUseCase(authRepository: AuthRepository): SendPasswordResetUseCase {
+        return SendPasswordResetUseCase(authRepository)
+    }
+
+    @Provides
+    @Singleton
+    fun provideChangePasswordUseCase(authRepository: AuthRepository): ChangePasswordUseCase {
+        return ChangePasswordUseCase(authRepository)
+    }
+
+    @Provides
+    @Singleton
+    fun provideOpenAuthLinkUseCase(authRepository: AuthRepository): OpenAuthLinkUseCase {
+        return OpenAuthLinkUseCase(authRepository)
+    }
+
+    @Provides
+    @Singleton
+    fun provideSuggestNameUseCase(authRepository: AuthRepository): SuggestNameUseCase {
+        return SuggestNameUseCase(authRepository)
+    }
+
+    @Provides
+    @Singleton
+    fun provideKeepFirstFragmentUseCase(
+        authRepository: AuthRepository, drafts: DraftStore
+    ): KeepFirstFragmentUseCase {
+        return KeepFirstFragmentUseCase(authRepository, drafts)
     }
 
     @Provides

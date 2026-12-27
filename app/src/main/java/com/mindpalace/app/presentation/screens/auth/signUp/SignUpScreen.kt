@@ -1,273 +1,124 @@
 package com.mindpalace.app.presentation.screens.auth.signUp
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.navigation.NavHostController
-import com.mindpalace.app.presentation.components.LocalMessages
 import com.mindpalace.app.R
-import com.mindpalace.app.presentation.components.AppTextField
-import com.mindpalace.app.presentation.components.LoadingScreen
+import com.mindpalace.app.domain.auth.SHORTEST_PASSWORD
+import com.mindpalace.app.presentation.components.LocalMessages
 import com.mindpalace.app.presentation.screens.auth.confirm.ConfirmEmailScreen
+import com.mindpalace.app.presentation.screens.auth.emailProblem
+import com.mindpalace.app.presentation.screens.auth.newPasswordProblem
+import com.mindpalace.app.presentation.screens.onboarding.ButtonLook
+import com.mindpalace.app.presentation.screens.onboarding.EntranceButton
+import com.mindpalace.app.presentation.screens.onboarding.EntranceField
+import com.mindpalace.app.presentation.screens.onboarding.EntrancePage
+import com.mindpalace.app.presentation.screens.onboarding.FieldKind
+import com.mindpalace.app.presentation.screens.onboarding.PageTitle
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SignUpScreen(
-    modifier: Modifier,
-    navController: NavHostController,
+    onBack: () -> Unit,
     onNavigateToHome: () -> Unit,
     onNavigateToOnboarding: () -> Unit,
     onNavigateToLogin: () -> Unit,
-    viewModel: SignupViewModel = hiltViewModel()
+    viewModel: SignupViewModel
 ) {
-    var email by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    var confirmPassword by remember { mutableStateOf("") }
-    var errorMessage by remember { mutableStateOf("") }
-
-    val signUpState by viewModel.signupState.collectAsState()
+    val state by viewModel.signupState.collectAsState()
     val messages = LocalMessages.current
+    val context = LocalContext.current
+    val focus = LocalFocusManager.current
 
-    fun onSignUpClick(email: String, password: String, confirmPassword: String) {
-        when {
-            email.isEmpty() -> {
-                errorMessage = "Please enter your email address."
-            }
+    var withEmail by rememberSaveable { mutableStateOf(false) }
+    var email by rememberSaveable { mutableStateOf("") }
+    // Not kept when Android closes the app, because that would write it down.
+    var password by remember { mutableStateOf("") }
+    var checked by rememberSaveable { mutableStateOf(false) }
 
-            password.isEmpty() -> {
-                errorMessage = "Please enter your password."
-            }
-
-            confirmPassword.isEmpty() -> {
-                errorMessage = "Please confirm your password."
-            }
-
-            password != confirmPassword -> {
-                errorMessage = "Passwords do not match."
-            }
-
-            else -> {
-                viewModel.signUp(email, password)
-                errorMessage = ""
-            }
-        }
-    }
-
-    // Handle sign-up states
-    LaunchedEffect(signUpState) {
-        when (signUpState) {
-            is SignupState.Success -> onNavigateToHome()
-
-            is SignupState.OnBoard -> onNavigateToOnboarding()
-
+    LaunchedEffect(state) {
+        when (val current = state) {
+            SignupState.Success -> onNavigateToHome()
+            SignupState.OnBoard -> onNavigateToOnboarding()
             is SignupState.Error -> {
-                messages.show((signUpState as SignupState.Error).message, problem = true)
+                messages.show(current.message, problem = true)
+                viewModel.handled()
             }
 
             else -> Unit
         }
     }
-    val context = LocalContext.current
 
-    fun onGoogleSignInClick() {
-       viewModel.signInWithGoogle(context)
+    fun create() {
+        checked = true
+        if (emailProblem(email) != null || newPasswordProblem(password) != null) return
+        focus.clearFocus()
+        viewModel.signUp(email, password)
     }
 
-    (signUpState as? SignupState.ConfirmEmail)?.let {
-        ConfirmEmailScreen(email = it.email, onGoToLogin = onNavigateToLogin)
-        return
-    }
+    val busy = state is SignupState.Loading || state is SignupState.Success ||
+            state is SignupState.OnBoard
+    val sentTo = (state as? SignupState.ConfirmEmail)?.email
+    BackHandler(sentTo != null) { viewModel.handled() }
+    BackHandler(sentTo == null && withEmail && !busy) { withEmail = false }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent
-                ),
-                title = {},
-                navigationIcon = {
-                    IconButton(
-                        onClick = { navController.popBackStack() },
-                        colors = IconButtonDefaults.iconButtonColors(
-                            contentColor = MaterialTheme.colorScheme.primary
-                        )
-                    ) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.arrow_left_line),
-                            contentDescription = "Back"
-                        )
-                    }
-                }
-            )
+    Crossfade(sentTo, label = "sign up") { address ->
+        if (address != null) {
+            ConfirmEmailScreen(address, onBack = viewModel::handled, onGoToLogin = onNavigateToLogin)
+            return@Crossfade
         }
-    ) { innerPadding ->
-        if (signUpState is SignupState.Loading) {
-            LoadingScreen()
-        } else {
-            val layoutDirection = LocalLayoutDirection.current
-            Column(
-                modifier = modifier
-                    .padding(
-                        start = innerPadding.calculateStartPadding(layoutDirection),
-                        end = innerPadding.calculateStartPadding(layoutDirection),
-                        bottom = innerPadding.calculateBottomPadding()
-                    )
-                    .verticalScroll(rememberScrollState())
-                    .imePadding(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Bottom
-            ) {
-                Image(
-                    painter = painterResource(R.drawable.register_image),
-                    contentDescription = "Create Account Image",
+        EntrancePage(onBack = { if (withEmail) withEmail = false else onBack() }) {
+            PageTitle("Make it yours", "So your thoughts are safe if you lose your phone.")
+            if (withEmail) {
+                EntranceField(
+                    email, { email = it }, "Email", FieldKind.Email,
+                    problem = if (checked) emailProblem(email) else null
+                )
+                EntranceField(
+                    password, { password = it },
+                    "Password, $SHORTEST_PASSWORD characters or more", FieldKind.NewPassword,
+                    problem = if (checked) newPasswordProblem(password) else null,
+                    onDone = ::create
+                )
+                EntranceButton("Create account", ::create, busy = busy)
+                EntranceButton(
+                    "Use Google instead", { withEmail = false }, ButtonLook.Plain, enabled = !busy
+                )
+            } else {
+                EntranceButton(
+                    "Continue with Google", { viewModel.signInWithGoogle(context) },
+                    busy = busy, icon = R.drawable.google_icon_logo
+                )
+                Spacer(Modifier.height(12.dp))
+                EntranceButton(
+                    "Use my email", { withEmail = true }, ButtonLook.Card, enabled = !busy
+                )
+                Text(
+                    "Your fragments are private. Only you can read them.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 230.dp),
-                    contentScale = ContentScale.Fit
+                        .padding(top = 18.dp)
                 )
-
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                    color = MaterialTheme.colorScheme.surface,
-                    shape = RoundedCornerShape(16.dp)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(25.dp),
-                        horizontalAlignment = Alignment.Start,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Text(
-                            "Create Account",
-                            color = MaterialTheme.colorScheme.primary,
-                            style = MaterialTheme.typography.headlineMedium
-                        )
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Text(
-                            "Enter details and begin your MindPalace journey!",
-                            color = MaterialTheme.colorScheme.secondary,
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                        Spacer(modifier = Modifier.height(25.dp))
-
-                        AppTextField(
-                            value = email,
-                            onValueChange = { email = it },
-                            label = "Email",
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        AppTextField(
-                            value = password,
-                            onValueChange = { password = it },
-                            label = "Password",
-                            isPassword = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        AppTextField(
-                            value = confirmPassword,
-                            onValueChange = { confirmPassword = it },
-                            label = "Confirm Password",
-                            isPassword = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Spacer(modifier = Modifier.height(25.dp))
-
-                        Button(
-                            onClick = { onSignUpClick(email, password, confirmPassword) },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary
-                            ),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Sign Up", style = MaterialTheme.typography.labelLarge)
-                        }
-
-                        Spacer(modifier = Modifier.height(15.dp))
-
-                        OutlinedButton(
-                            onClick = { onGoogleSignInClick() },
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = if (isSystemInDarkTheme()) Color.Black else Color.White,
-                                contentColor = if (isSystemInDarkTheme()) Color.White else Color(
-                                    0xff3C4043
-                                )
-                            ),
-                            modifier = Modifier.fillMaxWidth(),
-                            border = BorderStroke(
-                                1.dp,
-                                if (isSystemInDarkTheme()) Color(0xFF5F6368) else Color(0xFFDADCE0)
-                            ),
-                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp)
-                        ) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.google_icon_logo),
-                                contentDescription = "Google Sign-In",
-                                modifier = Modifier
-                                    .size(25.dp)
-                                    .padding(end = 12.dp),
-                                tint = Color.Unspecified
-                            )
-                            Text(
-                                "Continue with Google",
-                                style = MaterialTheme.typography.labelLarge
-                            )
-                        }
-                    }
-                }
-
-                if (errorMessage.isNotEmpty()) {
-                    LaunchedEffect(errorMessage) {
-                        messages.show(errorMessage, problem = true)
-                        errorMessage = ""
-                    }
-                }
             }
         }
     }

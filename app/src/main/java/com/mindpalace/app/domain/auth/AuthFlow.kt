@@ -33,6 +33,8 @@ fun authErrorMessage(raw: String?): String {
         "invalid_credentials" in text || "invalid login" in text -> "Wrong email or password."
         "user_already_exists" in text || "already registered" in text ->
             "An account with this email already exists."
+        "same_password" in text || "different from the old" in text ->
+            "That is already your password. Choose another one."
         "weak_password" in text || "password should be" in text ->
             "Choose a stronger password."
         "rate_limit" in text || "rate limit" in text ->

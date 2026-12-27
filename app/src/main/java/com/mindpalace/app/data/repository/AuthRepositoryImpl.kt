@@ -13,12 +13,18 @@ import com.mindpalace.app.domain.auth.EmailNotConfirmedException
 import com.mindpalace.app.domain.auth.ProfileUnavailableException
 import com.mindpalace.app.domain.auth.SignInCancelledException
 import com.mindpalace.app.domain.auth.SignUpOutcome
+import com.mindpalace.app.domain.auth.AuthLink
+import com.mindpalace.app.domain.auth.CONFIRM_LINK
+import com.mindpalace.app.domain.auth.RESET_LINK
 import com.mindpalace.app.domain.auth.authErrorMessage
 import com.mindpalace.app.domain.model.User
 import com.mindpalace.app.domain.repository.AuthRepository
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.auth.OtpType
 import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.exceptions.HttpRequestException
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import io.github.jan.supabase.auth.providers.Google
 import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.auth.providers.builtin.IDToken
@@ -53,7 +59,7 @@ class AuthRepositoryImpl(supabaseCli: SupabaseClient) : AuthRepository {
 
     override suspend fun register(email: String, password: String): Result<SignUpOutcome> {
         try {
-            auth.signUpWith(provider = Email) {
+            auth.signUpWith(provider = Email, redirectUrl = CONFIRM_LINK) {
                 this.email = email
                 this.password = password
             }
@@ -78,6 +84,51 @@ class AuthRepositoryImpl(supabaseCli: SupabaseClient) : AuthRepository {
         } catch (e: Exception) {
             Result.failure(Exception(authErrorMessage(e.message), e))
         }
+    }
+
+    override suspend fun sendPasswordReset(email: String): Result<Unit> {
+        return try {
+            auth.resetPasswordForEmail(email, redirectUrl = RESET_LINK)
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(Exception(authErrorMessage(e.message), e))
+        }
+    }
+
+    override suspend fun openLink(link: AuthLink): Result<User> {
+        val code = link.code ?: return Result.failure(Exception(OLD_LINK))
+        try {
+            auth.exchangeCodeForSession(code)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: HttpRequestException) {
+            return Result.failure(Exception(authErrorMessage(null), e))
+        } catch (e: Exception) {
+            return Result.failure(Exception(OLD_LINK, e))
+        }
+        return signedInProfile()
+    }
+
+    override suspend fun changePassword(password: String): Result<User> {
+        try {
+            auth.updateUser { this.password = password }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return Result.failure(Exception(authErrorMessage(e.message), e))
+        }
+        return signedInProfile()
+    }
+
+    override fun signedInId(): String? = auth.currentUserOrNull()?.id
+
+    override fun nameFromProvider(): String {
+        val details = auth.currentUserOrNull()?.userMetadata ?: return ""
+        return listOf("full_name", "name").firstNotNullOfOrNull { key ->
+            (details[key] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+        }.orEmpty()
     }
 
     override suspend fun signInWithGoogle(context: Context): Result<User> {
@@ -169,5 +220,10 @@ class AuthRepositoryImpl(supabaseCli: SupabaseClient) : AuthRepository {
         } catch (e: Exception) {
             Result.failure(e)
         }
+    }
+
+    private companion object {
+        const val OLD_LINK =
+            "This link no longer works here. Use the newest email, on the phone that asked for it."
     }
 }

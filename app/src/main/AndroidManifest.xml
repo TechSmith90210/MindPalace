@@ -19,11 +19,23 @@
             android:name=".presentation.MainActivity"
             android:screenOrientation="sensorPortrait"
             android:exported="true"
+            android:launchMode="singleTask"
             android:theme="@style/Theme.MindPalace.Splash">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Links in emails: to confirm an address, or choose a new password. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data
+                    android:host="auth"
+                    android:scheme="com.mindpalace.app" />
             </intent-filter>
         </activity>
     </application>
