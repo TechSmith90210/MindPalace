@@ -44,28 +44,8 @@ class MindBlogRepositoryImpl(
             ) {
                 filter { eq("published", true) }
                 order("publish_date", Order.DESCENDING)
-            }.decodeList<MindBlogWithUser>().shuffled()
-            Result.success(allBlogs)
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
-    }
-
-    override suspend fun getLatestBlogs(): Result<List<MindBlogWithUser>> {
-        return try {
-            val latestBlogs = blogs.select(
-                columns = Columns.raw(
-                    """
-                           *,
-                            user:public_profiles(display_name,avatar_id)
-                    """.trimIndent()
-                )
-            ) {
-                filter { eq("published", true) }
-                order("publish_date", Order.DESCENDING)
-                limit(5)
             }.decodeList<MindBlogWithUser>()
-            Result.success(latestBlogs)
+            Result.success(allBlogs)
         } catch (e: Exception) {
             Result.failure(e)
         }

@@ -82,7 +82,7 @@ fun AvatarSelectorScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Top
                 ) {
-                    AvatarImage(randomSeed = randomSeed)
+                    AvatarImage(randomSeed, description = "Your picture")
 
                     (avatarSelectionState as? AvatarSelectionState.Error)?.let {
                         Text(

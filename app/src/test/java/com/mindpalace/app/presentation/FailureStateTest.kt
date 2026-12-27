@@ -5,7 +5,6 @@ import com.mindpalace.app.presentation.screens.mind_fragment.fragmentListState
 import com.mindpalace.app.presentation.screens.profile.ProfileAction
 import com.mindpalace.app.presentation.screens.profile.toProfileAction
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FailureStateTest {
@@ -13,9 +12,9 @@ class FailureStateTest {
 
     @Test
     fun aFailedFetchIsNeverAnEmptyList() {
-        assertTrue(fragmentListState(failed) is MindFragmentState.Error)
-        assertTrue(
-            fragmentListState(Result.success(emptyList()), failed) is MindFragmentState.Error
+        assertEquals(MindFragmentState.Failed, fragmentListState(failed))
+        assertEquals(
+            MindFragmentState.Failed, fragmentListState(Result.success(emptyList()), failed)
         )
         assertEquals(
             MindFragmentState.SuccessList(),

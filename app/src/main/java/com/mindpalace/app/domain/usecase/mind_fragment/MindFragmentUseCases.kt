@@ -7,5 +7,6 @@ data class MindFragmentUseCases(
     val getAllFragments: GetAllFragmentsUseCase,
     val getFragment: GetFragmentUseCase,
     val updateFragment: UpdateFragmentUseCase,
-    val deleteFragment: DeleteFragmentUseCase
+    val deleteFragment: DeleteFragmentUseCase,
+    val countFragments: CountFragmentsUseCase
 )

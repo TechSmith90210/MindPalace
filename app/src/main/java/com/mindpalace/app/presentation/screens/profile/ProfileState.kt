@@ -8,12 +8,16 @@ sealed class ProfileState {
     object Loading : ProfileState()
     data class Success(
         val profile: PublicProfile,
-        val blogs: List<MindBlog>? = null,
+        /** Newest first. Drafts, which only their author gets, come before them. */
+        val blogs: List<MindBlog> = emptyList(),
+        val isMe: Boolean = false,
         // Only known for the signed-in user's own profile.
         val joinedAt: String? = null,
-        val email: String? = null
+        val email: String? = null,
+        /** Null when it could not be counted. */
+        val fragments: Long? = null
     ) : ProfileState()
-    data class Error(val message: String) : ProfileState()
+    object Failed : ProfileState()
 }
 
 /** Outcome of signing out or saving the profile, kept apart from what the screen is showing. */

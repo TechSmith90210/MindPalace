@@ -87,7 +87,6 @@ import com.mindpalace.app.presentation.components.QUESTION
 import com.mindpalace.app.presentation.components.RichTextBlock
 import com.mindpalace.app.presentation.components.StatusBarIcons
 import com.mindpalace.app.presentation.components.WritingTools
-import com.mindpalace.app.presentation.components.behindStatusBar
 import com.mindpalace.app.presentation.components.rememberSpeech
 import com.mindpalace.app.presentation.editor.AutoSave
 import com.mindpalace.app.presentation.editor.EditorFields
@@ -119,7 +118,6 @@ fun MindFragmentEditorScreen(
     FragmentPageTheme {
         Surface(
             Modifier
-                .behindStatusBar()
                 .fillMaxSize(),
             color = MaterialTheme.colorScheme.background
         ) {

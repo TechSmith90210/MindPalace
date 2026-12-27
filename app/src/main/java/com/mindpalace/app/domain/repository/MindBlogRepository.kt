@@ -7,9 +7,8 @@ interface MindBlogRepository {
     //Create. Returns the server version.
     suspend fun createBlog(blog: MindBlog): Result<String>
 
-    //Read. The lists for everyone leave out drafts; the author's own list includes them.
+    //Read. The list for everyone is newest first and leaves out drafts; the author's own list includes them.
     suspend fun getAllBlogs(): Result<List<MindBlogWithUser>>
-    suspend fun getLatestBlogs(): Result<List<MindBlogWithUser>>
 
     suspend fun getUserBlogs(id: String): Result<List<MindBlog>>
     suspend fun getBlogById(id: String): Result<MindBlogWithUser>

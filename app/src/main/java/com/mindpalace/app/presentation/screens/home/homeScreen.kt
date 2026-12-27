@@ -1,10 +1,8 @@
 package com.mindpalace.app.presentation.screens.home
 
-import android.provider.Settings
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -62,7 +60,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -77,10 +74,15 @@ import com.mindpalace.app.presentation.components.DaySpace
 import com.mindpalace.app.presentation.components.EntryPlaceholders
 import com.mindpalace.app.presentation.components.EntryRow
 import com.mindpalace.app.presentation.components.ErrorState
+import com.mindpalace.app.presentation.components.Missing
+import com.mindpalace.app.presentation.components.FadeIn
+import com.mindpalace.app.presentation.components.ListHeading
 import com.mindpalace.app.presentation.components.LocalBottomBarSpace
+import com.mindpalace.app.presentation.components.arriving
+import com.mindpalace.app.presentation.components.rememberAnimated
+import com.mindpalace.app.presentation.components.rememberArrival
 import com.mindpalace.app.presentation.components.QUESTION
 import com.mindpalace.app.presentation.components.StatusBarIcons
-import com.mindpalace.app.presentation.components.behindStatusBar
 import com.mindpalace.app.presentation.components.rememberSpeech
 import com.mindpalace.app.presentation.theme.OnGround
 import com.mindpalace.app.presentation.theme.OnLightSky
@@ -122,7 +124,6 @@ fun HomeScreen(
         onPauseOrDispose { }
     }
 
-    val context = LocalContext.current
     val messages = LocalMessages.current
     LaunchedEffect(Unit) {
         viewModel.refreshFailures.collect {
@@ -131,20 +132,10 @@ fun HomeScreen(
     }
 
     // The view holds the theme colours for a moment, then takes those of the time of day.
-    val animated = remember {
-        Settings.Global.getFloat(
-            context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f
-        ) != 0f
-    }
+    val animated = rememberAnimated()
     // When the app opens, things rise into place one after another, whether the list has loaded
     // or not. A list that comes later only fades in where its placeholders were.
-    val arrival = remember { Animatable(if (animated && !viewModel.hasOpened) 0f else 1f) }
-    LaunchedEffect(Unit) { arrival.animateTo(1f, tween(ARRIVAL_MILLIS, easing = LinearEasing)) }
-    val ready = state is HomeState.Ready
-    val listFade = remember { Animatable(if (ready) 1f else 0f) }
-    LaunchedEffect(ready) {
-        if (ready) listFade.animateTo(1f, tween(LIST_FADE_MILLIS)) else listFade.snapTo(0f)
-    }
+    val arrival = rememberArrival(viewModel.hasOpened)
 
     val fade = remember { Animatable(if (viewModel.hasOpened) 1f else 0f) }
     LaunchedEffect(Unit) {
@@ -207,7 +198,6 @@ fun HomeScreen(
     // Drawn behind the status bar, which the root screen leaves free.
     BoxWithConstraints(
         Modifier
-            .behindStatusBar()
             .background(pageColor)
     ) {
         val statusBarHeight = with(density) { statusBar.toDp() }
@@ -234,7 +224,7 @@ fun HomeScreen(
             ) {
                 SkyView(
                     colors,
-                    sky.places.rising(arrival.value),
+                    sky.places.rising(arrival()),
                     seconds = { seconds.floatValue },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -250,12 +240,12 @@ fun HomeScreen(
                         greeting(now),
                         style = MaterialTheme.typography.bodyMedium,
                         color = OnGround,
-                        modifier = Modifier.arriving(0) { arrival.value }
+                        modifier = Modifier.arriving(0, arrival)
                     )
                     Question(
                         onWrite = onCreateFragmentClick,
                         onSpoken = onSpoken,
-                        arrival = { arrival.value }
+                        arrival = arrival
                     )
                 }
             }
@@ -291,33 +281,27 @@ fun HomeScreen(
                     val content = (state as? HomeState.Ready)?.content
                     if (state == HomeState.Failed) {
                         ErrorState(
-                            message = "Could not load your fragments. Check your connection.",
+                            missing = Missing.Home,
                             onRetry = { viewModel.load(userId) }
                         )
                     } else {
                         FragmentsHeading(
                             content?.writtenThisMonth ?: 0,
-                            Modifier.arriving(HEADING_STEP) { arrival.value }
+                            Modifier.arriving(HEADING_STEP, arrival)
                         )
-                        val fadedIn by remember { derivedStateOf { listFade.value == 1f } }
-                        Box {
-                            if (content == null || !fadedIn) {
-                                EntryPlaceholders(
-                                    animated,
-                                    Modifier.graphicsLayer { alpha = 1f - listFade.value },
-                                    rowModifier = { row ->
-                                        Modifier.arriving(HEADING_STEP + 1 + row) { arrival.value }
-                                    }
-                                )
+                        FadeIn(
+                            content,
+                            placeholders = {
+                                EntryPlaceholders(rowModifier = { row ->
+                                    Modifier.arriving(HEADING_STEP + 1 + row, arrival)
+                                })
                             }
-                            if (content != null) {
-                                Column(Modifier.graphicsLayer { alpha = listFade.value }) {
-                                    Fragments(
-                                        content, today, colors.ground, animated,
-                                        onFragmentClick, onAllFragmentsClick,
-                                        arrival = { arrival.value }
-                                    )
-                                }
+                        ) {
+                            Column {
+                                Fragments(
+                                    it, today, colors.ground, animated,
+                                    onFragmentClick, onAllFragmentsClick, arrival
+                                )
                             }
                         }
                     }
@@ -388,7 +372,7 @@ private fun TitleBar(
 
 @Composable
 private fun Question(onWrite: () -> Unit, onSpoken: (String) -> Unit, arrival: () -> Float) {
-    val listen = rememberSpeech(onSpoken)
+    val listen = rememberSpeech(onSpoken = onSpoken)
     Text(
         QUESTION,
         style = MaterialTheme.typography.headlineLarge,
@@ -438,14 +422,6 @@ private fun Question(onWrite: () -> Unit, onSpoken: (String) -> Unit, arrival: (
     }
 }
 
-/** Fades and rises into place as [arrival] goes from 0 to 1. Each [step] starts a little later. */
-private fun Modifier.arriving(step: Int, arrival: () -> Float) = graphicsLayer {
-    val start = step.coerceAtMost(LAST_STEP) * 0.085f
-    val shown = LinearOutSlowInEasing.transform(((arrival() - start) / 0.4f).coerceIn(0f, 1f))
-    alpha = shown
-    translationY = (1f - shown) * 20.dp.toPx()
-}
-
 /** The sun, or the moon, and the balloon come up from a little lower. */
 private fun SkyPlaces.rising(arrival: Float): SkyPlaces {
     val below = 1f - LinearOutSlowInEasing.transform(arrival)
@@ -454,15 +430,10 @@ private fun SkyPlaces.rising(arrival: Float): SkyPlaces {
     )
 }
 
-private const val ARRIVAL_MILLIS = 950
-private const val LIST_FADE_MILLIS = 200
 private const val TITLE_FADE_MILLIS = 150
 
 /** The greeting, the question and the text field come before the heading of the list. */
 private const val HEADING_STEP = 3
-
-/** The last one that has room on the screen. */
-private const val LAST_STEP = 7
 
 private val BAR_HEIGHT = 48.dp
 private val BAR_EDGE = 10.dp
@@ -620,28 +591,12 @@ private fun ListLink(text: String, onClick: () -> Unit, modifier: Modifier = Mod
 
 @Composable
 private fun FragmentsHeading(writtenThisMonth: Int = 0, modifier: Modifier = Modifier) {
-    Row(
-        modifier
-            .fillMaxWidth()
-            .padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            "Fragments",
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.weight(1f)
-        )
-        if (writtenThisMonth > 0) {
-            val more = if (writtenThisMonth >= HomeViewModel.LOADED) "+" else ""
-            Text(
-                "${writtenThisMonth}$more this month",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
+    val more = if (writtenThisMonth >= HomeViewModel.LOADED) "+" else ""
+    ListHeading(
+        "Fragments",
+        modifier,
+        detail = "$writtenThisMonth$more this month".takeIf { writtenThisMonth > 0 }
+    )
 }
 
 /** Counts on from where it stopped, about 30 times a second, which is enough for slow movement. */

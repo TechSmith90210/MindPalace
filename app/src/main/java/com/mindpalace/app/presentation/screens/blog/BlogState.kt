@@ -1,17 +1,9 @@
 package com.mindpalace.app.presentation.screens.blog
 
-import com.mindpalace.app.domain.model.MindBlog
-import com.mindpalace.app.domain.model.MindBlogWithUser
+import com.mindpalace.app.domain.blog.BlogShelf
 
-sealed class BlogState {
-    object Idle : BlogState()
-    object Loading : BlogState()
-
-    data class SuccessList(
-        val latestBlogs: List<MindBlogWithUser>? = emptyList(),
-        val allBlogs: List<MindBlogWithUser>? = emptyList(),
-        val userBlogs: List<MindBlog>? = emptyList()
-    ) : BlogState()
-
-    data class Error(val message: String) : BlogState()
+sealed interface BlogState {
+    data object Loading : BlogState
+    data object Failed : BlogState
+    data class Ready(val everyone: BlogShelf, val yours: BlogShelf) : BlogState
 }

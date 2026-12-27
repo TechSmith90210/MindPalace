@@ -39,7 +39,7 @@ Use only the publishable key. Administrative keys must never appear in the app o
 ./gradlew :app:testDebugUnitTest
 ```
 
-Unit tests cover the editor save pipeline, blog field mapping, and auth routing and messages only. Add unit tests under `app/src/test/java` and instrumented tests under `app/src/androidTest/java`.
+Unit tests cover the editor save pipeline, blog field mapping, the order of blogs, search, dates, and auth routing and messages only. Add unit tests under `app/src/test/java` and instrumented tests under `app/src/androidTest/java`.
 
 ## Layout
 
@@ -52,7 +52,8 @@ All paths are under `app/src/main/java/com/mindpalace/app/`.
 | `data/repository/` | Repository implementations (all Supabase table access) |
 | `data/model/` | `MindFragmentJson`, the stored document format |
 | `domain/auth/` | Sign-up outcome, onboarding destination rule, error messages, fallback usernames |
-| `domain/search/` | Title and description matching for the Search tab |
+| `domain/search/` | Matching for the Search tab: titles and words of fragments, titles and descriptions of blogs |
+| `domain/blog/` | Which blog comes first on the Blogs tab, and the order of the others |
 | `domain/editor/` | Save pipeline (`DocumentSaver`), draft reconciliation, content encoding |
 | `domain/model/` | Serializable models mapped to table columns |
 | `domain/repository/` | Repository interfaces |
@@ -68,11 +69,16 @@ The intended flow is screen, view model, use case, repository interface, reposit
 - **Bottom bar.** Tab screens draw behind the bar, which blurs a recording of the screen made in `RootScreen`. Add `LocalBottomBarSpace` at the end of scrolling content and below centred content.
 - **Theme.** All colours are in `theme/Theme.kt` and text styles in `theme/Type.kt`. Set a new colour role in both the light and dark schemes, because an unset role falls back to a Material default. Use `MaterialTheme` in screens, not literal colours. The view on Home is the exception: `theme/SkyColors.kt` holds its colours and positions for each hour, the same in both schemes.
 - **Home.** Home draws behind the status bar and sets its icon colour. When scrolled, the view and the question move at half speed and the page slides over them, until the title sits on the page itself. It shows fragments only, no blogs. `EntryRow` is the one row for fragments, on Home and in All fragments. Home shows at most three fragments per day. Its microphone uses Android's speech screen, and the words start a new fragment through `newDocumentId(text)`.
+- **Blogs and Profile.** Both use `GroundPage` (`components/GroundPage.kt`): a plum top with a hill, whose bar takes the colour of the page when it scrolls away. Its colours are `MaterialTheme.colorScheme.ground`. Blogs shows one blog on the ground and the others as books on shelves (`components/Book.kt`). The picture and cover of a book come from the blog's ID, so they never change. In Yours the draft written in last comes first.
+- **Search.** Its question and box stand on the same plum ground. The box stays at the top and takes the colour of the page with it (`SearchHeader`). `SearchIndex` holds the plain text of every fragment and is built off the main thread. A fragment found by its words shows the words around the match.
+- **Status bar space.** `RootScreen` gives the space of the status bar only to screens inside `Box(belowStatusBar)`. Home, Search, Blogs, Profile and the fragment page draw behind it and set its icon colour with `StatusBarIcons`.
+- **Pages behind a tab.** Edit profile and Settings use `PlainPage`, without the plum ground. Settings opens from the gear on the own profile. Sign out asks with `PalaceDialog(hold = true)`, whose button has to be held (`components/HoldButton.kt`). Its light or dark choice is `theme/Look.kt`: Android keeps it for the app, so `isSystemInDarkTheme()` already follows it.
+- **Opening and loading.** `components/Arrival.kt` has the shared movement: `rememberArrival` and `arriving` for a page that rises into place the first time, `FadeIn` to replace placeholders with content, and `loading` for the placeholders, which have the shape of what is coming.
 - **Fragment page.** It is dark in both themes: `FragmentPageTheme` gives it the dark scheme, so use `MaterialTheme` colours in it as usual. It draws behind both system bars. The hills and the date come after the last paragraph and are replaced by `WritingTools` while the keyboard is open. Text colours are stored as the dark shades in `theme/TextColors.kt` and shown in lighter ones, through `EditorFields(darkPage = true)`. `BlockComponent` keeps the cursor in view, because the rich text library does not.
 - **Sheets, popups and messages.** Use `PalaceSheet` and `PalaceDialog` (`components/Popups.kt`), and `LocalMessages` (`components/Messages.kt`) instead of toasts and snackbars. `show(text, problem)` is a short message and `offer(text, action)` has a button such as Undo. A screen with something at its bottom edge reports it with `MessageSpace`. Keep them plain: no balloon and no logo.
 - **Splash.** Android's splash screen shows `splash_logo` until the first screen is known. After two seconds `SplashScreen` takes over with the same logo and a loader, so keep the two looking the same.
 - **Accounts.** A database trigger creates the `users` row for each new account. `users.onboarding_completed` alone decides between onboarding and home, through `User.destination()`. Show errors through `authErrorMessage`; raw Supabase messages include request details.
-- **Failures.** A failed request is shown with `ErrorState` and Retry, never as an empty list. One-off outcomes (created, saved, signed out, failed) are events or actions, separate from screen content.
+- **Failures.** A failed request is shown with `ErrorState`, never as an empty list. It says when the phone is offline and tries again by itself once it is back online; each page passes its own `Missing`, which has its words and its picture (`components/OfflinePicture.kt`). When older content is still on the screen, keep it and show a message instead. One-off outcomes (created, saved, signed out, failed) are events or actions, separate from screen content.
 - **Tables.** The app uses `users`, `mind_blogs`, and `mind_fragments`. Column names are set with `@SerialName` on the domain models.
 - **Database definitions.** `supabase/migrations/` holds the schema, grants, and row-level security policies, with rollbacks in `supabase/rollback/` and access tests in `supabase/tests/`. Check the live project before assuming a migration has been applied. Client-side filters are not access control.
 - **Document format.** Fragments and blogs store `content` as JSON: `{"title": ..., "blocks": [{"id": ..., "text": <HTML>}]}`. Changes must stay able to read existing documents. `MindFragmentJson.kt` has no package declaration.
@@ -88,7 +94,7 @@ The intended flow is screen, view model, use case, repository interface, reposit
 Do not copy these patterns. The planned fixes are in `docs/IMPLEMENTATION_PLAN.md`.
 
 - Some existing blogs have title and description swapped by an earlier bug. Always construct `MindBlog` with named arguments.
-- Search matches titles and blog descriptions only, and loads every note and blog to do it.
+- Search loads every fragment and blog to do its work, and does not match the words inside blogs.
 
 ## Working rules
 

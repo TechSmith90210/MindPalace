@@ -11,6 +11,7 @@ import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Columns
+import io.github.jan.supabase.postgrest.query.Count
 import io.github.jan.supabase.postgrest.query.Order
 import java.time.Instant
 
@@ -81,6 +82,21 @@ class MindFragmentRepositoryImpl(supabaseClient: SupabaseClient) : MindFragmentR
                 order(column = "created_at", order = Order.DESCENDING)
             }.decodeAs<List<MindFragmentSummary>>()
             Result.success(response)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun countFragments(userId: String): Result<Long> {
+        return try {
+            val count = supcli.from("mind_fragments").select {
+                head = true
+                count(Count.EXACT)
+                filter {
+                    eq("user_id", userId)
+                }
+            }.countOrNull() ?: return Result.failure(Exception("The count is missing"))
+            Result.success(count)
         } catch (e: Exception) {
             Result.failure(e)
         }

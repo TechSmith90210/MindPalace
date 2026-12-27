@@ -4,25 +4,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
 
-fun highlightQueryInTitle(title: String, query: String): AnnotatedString {
-    val startIndex = title.indexOf(query, ignoreCase = true)
-    if (startIndex == -1) return AnnotatedString(title)
-
-    val endIndex = startIndex + query.length
-
+/** Colours the background of the first place where [text] has the [query]. */
+fun markQuery(text: String, query: String, color: Color): AnnotatedString {
+    val wanted = query.trim()
+    val start = if (wanted.isEmpty()) -1 else text.indexOf(wanted, ignoreCase = true)
+    if (start == -1) return AnnotatedString(text)
     return buildAnnotatedString {
-        append(title.substring(0, startIndex))
-        withStyle(
-            style = SpanStyle(
-                color = Color(0xFFEF6C00), // highlight color
-                fontWeight = FontWeight.Bold
-            )
-        ) {
-            append(title.substring(startIndex, endIndex))
-        }
-        append(title.substring(endIndex))
+        append(text)
+        addStyle(SpanStyle(background = color), start, start + wanted.length)
     }
 }

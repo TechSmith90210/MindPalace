@@ -20,6 +20,8 @@ interface MindFragmentRepository {
 
     suspend fun getAllFragments(userId: String): Result<List<MindFragmentSummary>>
 
+    suspend fun countFragments(userId: String): Result<Long>
+
     //To get specific Fragment
     suspend fun getFragment(fragmentId: String): Result<MindFragment>
 

@@ -1,5 +1,4 @@
 package com.mindpalace.app.core
-import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
@@ -9,21 +8,6 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeFormatterBuilder
 import java.time.temporal.ChronoField
-
-fun convertTimestampToHumanReadableFormat(timestamp: String): String {
-    val formatter = DateTimeFormatter.ofPattern("MMM dd, yyyy")
-        .withZone(ZoneId.systemDefault())
-
-    val instant = try {
-        Instant.parse(timestamp) // works if it's full ISO-8601
-    } catch (e: Exception) {
-        // Fallback for date-only format like "2025-04-30"
-        val localDate = java.time.LocalDate.parse(timestamp)
-        localDate.atStartOfDay(ZoneId.systemDefault()).toInstant()
-    }
-
-    return formatter.format(instant)
-}
 
 private val storedTime = DateTimeFormatterBuilder()
     .appendPattern("yyyy-MM-dd['T'][' ']HH:mm:ss")
@@ -54,6 +38,27 @@ fun longDay(time: ZonedDateTime, today: LocalDate = LocalDate.now(time.zone)): S
             if (time.year == today.year) "EEEE d MMMM" else "EEEE d MMMM yyyy"
         )
     )
+
+/** Such as "Yesterday" or "23 Dec", with the year when it is not the year of [today]. */
+fun shortDay(
+    input: String, today: LocalDate = LocalDate.now(), zone: ZoneId = ZoneId.systemDefault()
+): String? {
+    val day = parseStoredTime(input, zone)?.toLocalDate() ?: return null
+    return when (day) {
+        today -> "Today"
+        today.minusDays(1) -> "Yesterday"
+        else -> day.format(
+            DateTimeFormatter.ofPattern(if (day.year == today.year) "d MMM" else "d MMM yyyy")
+        )
+    }
+}
+
+/** Such as "June 2025". [input] is a stored time or only a date. */
+fun monthAndYear(input: String, zone: ZoneId = ZoneId.systemDefault()): String? {
+    val day = parseStoredTime(input, zone)?.toLocalDate()
+        ?: runCatching { LocalDate.parse(input) }.getOrNull()
+    return day?.format(DateTimeFormatter.ofPattern("MMMM yyyy"))
+}
 
 fun formatCustomDateTime(input: String, zone: ZoneId = ZoneId.systemDefault()): String {
     if (input.isBlank()) return "Unknown"

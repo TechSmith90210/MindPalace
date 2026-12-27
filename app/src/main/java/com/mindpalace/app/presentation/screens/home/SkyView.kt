@@ -199,7 +199,7 @@ private fun DrawScope.litBalloon(shapes: SkyShapes, shade: (Float) -> Color) {
 private fun swing(time: Float, period: Float, start: Float = 0f): Float =
     sin(2 * PI.toFloat() * (time / period + start))
 
-private fun path(data: String): Path = PathParser().parsePathString(data).toPath()
+internal fun path(data: String): Path = PathParser().parsePathString(data).toPath()
 
 /** Everything under a wave. Wider than the view, so that it can move sideways. */
 private fun wave(y: Float, height: Float, length: Float, start: Float, ripple: Float = 0f) =

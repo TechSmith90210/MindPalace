@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -18,14 +19,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.google.accompanist.navigation.animation.AnimatedNavHost
-import com.mindpalace.app.presentation.components.MessageSpace
 import com.mindpalace.app.core.SupabaseClient
 import com.mindpalace.app.presentation.components.BottomNavBar
 import com.mindpalace.app.presentation.components.LocalBottomBarSpace
+import com.mindpalace.app.presentation.components.MessageSpace
 import com.mindpalace.app.presentation.components.recordInto
 import com.mindpalace.app.presentation.screens.all_fragments.AllFragmentsScreen
 import com.mindpalace.app.presentation.screens.blog.BlogScreen
@@ -38,6 +40,7 @@ import com.mindpalace.app.presentation.screens.profile.ProfileScreen
 import com.mindpalace.app.presentation.screens.profile.ProfileViewModel
 import com.mindpalace.app.presentation.screens.profile.edit_profile.EditProfileScreen
 import com.mindpalace.app.presentation.screens.search.SearchScreen
+import com.mindpalace.app.presentation.screens.settings.SettingsScreen
 import io.github.jan.supabase.auth.auth
 
 @OptIn(ExperimentalAnimationApi::class)
@@ -89,6 +92,8 @@ fun RootScreen(
         content = { padding ->
             // Tab screens draw behind the bar and leave this space at the end of their content.
             val barSpace = if (showBottomBar) padding.calculateBottomPadding() else 0.dp
+            // Pages with a sky or plum ground, and the fragment page, draw behind the status bar.
+            val belowStatusBar = Modifier.padding(top = padding.calculateTopPadding())
             MessageSpace(barSpace)
             CompositionLocalProvider(LocalBottomBarSpace provides barSpace) {
                 AnimatedNavHost(
@@ -99,7 +104,6 @@ fun RootScreen(
                         .fillMaxSize()
                         .recordInto(screenLayer)
                         .padding(
-                            top = padding.calculateTopPadding(),
                             bottom = if (showBottomBar || onFragment) 0.dp
                             else padding.calculateBottomPadding()
                         )
@@ -132,10 +136,10 @@ fun RootScreen(
                     }
                     composable("blogs_screen") {
                         BlogScreen(
-                            Modifier,
-                            onBlogCLick = { id ->
+                            onOpenBlog = { id ->
                                 bottomNavController.navigate("mind_blog_editor/$id")
-                            }
+                            },
+                            onWrite = ::openNewBlog
                         )
                     }
                     composable("profile_screen/{id}") { backStackEntry ->
@@ -143,19 +147,20 @@ fun RootScreen(
 
                         val viewModel: ProfileViewModel = hiltViewModel()
                         ProfileScreen(
-                            userId = id,
+                            userId = id.orEmpty(),
+                            isOwn = id == currentUserId,
                             profileViewModel = viewModel,
                             onClickUserBlog = { id ->
                                 bottomNavController.navigate("mind_blog_editor/$id")
-                            },
-                            onSignOut = {
-                                onNavigateToSplashScreen()
                             },
                             onCreateBlog = {
                                 openNewBlog()
                             },
                             onClickEditProfile = {
                                 bottomNavController.navigate("edit_profile_screen")
+                            },
+                            onClickSettings = {
+                                bottomNavController.navigate("settings_screen")
                             },
                             onNavigateBack = { bottomNavController.popBackStack() }
                         )
@@ -173,57 +178,45 @@ fun RootScreen(
                     composable("mind_blog_editor/{id}") { backStackEntry ->
                         val id = backStackEntry.arguments?.getString("id")
                         if (id != null) {
-                            MindBlogEditorScreen(
-                                blogId = id,
-                                onNavigateBack = { bottomNavController.popBackStack() },
-                                onClickAuthor = { id ->
-                                    bottomNavController.navigate("profile_screen/$id")
-                                }
+                            Box(belowStatusBar) {
+                                MindBlogEditorScreen(
+                                    blogId = id,
+                                    onNavigateBack = { bottomNavController.popBackStack() },
+                                    onClickAuthor = { id ->
+                                        bottomNavController.navigate("profile_screen/$id")
+                                    }
                                 )
+                            }
                         } else {
                             bottomNavController.popBackStack()
                         }
                     }
-//                composable("settings_screen") {
-//                    SettingsScreen(
-//                        Modifier,
-//                        onNavigateBack = { bottomNavController.navigate("profile_screen") },
-//                        onSignOutSuccess = {
-//
-//                        }
-//                    )
-//                }
-                    composable(
-                        "edit_profile_screen",
-                        enterTransition = {
-                            slideInHorizontally(initialOffsetX = { it }) + fadeIn()
-                        },
-                        exitTransition = {
-                            slideOutHorizontally(targetOffsetX = { -it }) + fadeOut()
-                        },
-                        popEnterTransition = {
-                            slideInHorizontally(initialOffsetX = { -it }) + fadeIn()
-                        },
-                        popExitTransition = {
-                            slideOutHorizontally(targetOffsetX = { it }) + fadeOut()
-                        }
-                    ) {
+                    slidingPage("settings_screen", belowStatusBar) {
+                        SettingsScreen(
+                            onNavigateBack = { bottomNavController.popBackStack() },
+                            onEditProfile = {
+                                bottomNavController.navigate("edit_profile_screen")
+                            },
+                            onSignedOut = onNavigateToSplashScreen
+                        )
+                    }
+                    slidingPage("edit_profile_screen", belowStatusBar) {
                         EditProfileScreen(
-                            onBackClick = {
-                                bottomNavController.popBackStack()
-                            }
+                            onBackClick = { bottomNavController.popBackStack() }
                         )
                     }
                     composable("all_fragments_screen") {
-                        AllFragmentsScreen(
-                            onNavigateBack = { bottomNavController.popBackStack() },
-                            onFragmentClick = { id ->
-                                bottomNavController.navigate("mind_fragment_editor/$id")
-                            },
-                            onCreateFragmentClick = {
-                                openNewFragment()
-                            }
-                        )
+                        Box(belowStatusBar) {
+                            AllFragmentsScreen(
+                                onNavigateBack = { bottomNavController.popBackStack() },
+                                onFragmentClick = { id ->
+                                    bottomNavController.navigate("mind_fragment_editor/$id")
+                                },
+                                onCreateFragmentClick = {
+                                    openNewFragment()
+                                }
+                            )
+                        }
                     }
 
                 }
@@ -232,3 +225,15 @@ fun RootScreen(
     )
 }
 
+/** A page behind another one: it comes in from the side and leaves the same way. */
+@OptIn(ExperimentalAnimationApi::class)
+private fun NavGraphBuilder.slidingPage(
+    route: String, modifier: Modifier, content: @Composable () -> Unit
+) =
+    composable(
+        route,
+        enterTransition = { slideInHorizontally(initialOffsetX = { it }) + fadeIn() },
+        exitTransition = { slideOutHorizontally(targetOffsetX = { -it }) + fadeOut() },
+        popEnterTransition = { slideInHorizontally(initialOffsetX = { -it }) + fadeIn() },
+        popExitTransition = { slideOutHorizontally(targetOffsetX = { it }) + fadeOut() }
+    ) { Box(modifier) { content() } }

@@ -50,6 +50,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import com.mindpalace.app.presentation.components.MessageSpace
 import com.mindpalace.app.presentation.components.LocalMessages
 import com.mindpalace.app.presentation.components.ErrorState
+import com.mindpalace.app.presentation.components.Missing
 import com.mindpalace.app.presentation.screens.mind_fragment.FragmentEvent
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -112,11 +113,12 @@ fun AllFragmentsScreen(
             LoadingScreen()
         }
 
-        is MindFragmentState.Error -> ErrorState(
-            message = (state as MindFragmentState.Error).message,
+        is MindFragmentState.Failed -> ErrorState(
+            missing = Missing.Fragments,
             onRetry = {
                 mindFragmentViewModel.getAllFragments(auth.currentUserOrNull()?.id.toString())
-            }
+            },
+            onBack = onNavigateBack
         )
 
         is MindFragmentState.SuccessList -> {

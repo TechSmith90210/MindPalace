@@ -25,10 +25,11 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLifecycleOwner
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import com.mindpalace.app.presentation.components.ErrorState
+import com.mindpalace.app.presentation.components.Missing
 import com.mindpalace.app.presentation.components.PalaceDialog
 import com.mindpalace.app.domain.editor.DocumentSaver
 import com.mindpalace.app.domain.editor.DocumentSnapshot
@@ -162,18 +163,21 @@ fun EditorUnavailable(
     onNavigateBack: () -> Unit
 ) {
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(
+        if (state is EditorState.LoadFailed) {
+            ErrorState(
+                missing = Missing.Page,
+                onRetry = onRetry,
+                modifier = Modifier.systemBarsPadding(),
+                reason = state.reason,
+                note = "Anything not saved yet is kept on this phone.".takeIf { state.reason == null },
+                onBack = onNavigateBack
+            )
+        } else Column(
             modifier = Modifier.systemBarsPadding().padding(24.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            if (state is EditorState.LoadFailed) {
-                Text(state.message, textAlign = TextAlign.Center)
-                TextButton(onClick = onRetry) { Text("Retry") }
-                TextButton(onClick = onNavigateBack) { Text("Back") }
-            } else {
-                CircularProgressIndicator()
-            }
+            CircularProgressIndicator()
         }
     }
     if (state is EditorState.Conflict) {

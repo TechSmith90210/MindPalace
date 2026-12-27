@@ -29,7 +29,6 @@ import com.mindpalace.app.presentation.screens.onboarding.splash.SplashViewModel
 import com.mindpalace.app.presentation.screens.profile.ProfileScreen
 import com.mindpalace.app.presentation.screens.profile.ProfileViewModel
 import com.mindpalace.app.presentation.screens.root.RootScreen
-import com.mindpalace.app.presentation.screens.settings.SettingsScreen
 
 @Composable
 fun MindNavigator(
@@ -139,9 +138,14 @@ fun MindNavigator(
             }
 //            composable("search_screen") { SearchScreen(Modifier) }
             composable("blogs_screen") {
-                BlogScreen(Modifier, onBlogCLick = { id ->
-                    navController.navigate("mind_blog_editor/$id")
-                })
+                val blogViewModel: BlogViewModel = hiltViewModel()
+                BlogScreen(
+                    onOpenBlog = { id -> navController.navigate("mind_blog_editor/$id") },
+                    onWrite = {
+                        navController.navigate("mind_blog_editor/${blogViewModel.newBlogId()}")
+                    },
+                    viewModel = blogViewModel
+                )
             }
             composable("profile_screen/{id}") { backStackEntry ->
                 val id = backStackEntry.arguments?.getString("id")
@@ -150,18 +154,19 @@ fun MindNavigator(
                 val blogViewModel: BlogViewModel = hiltViewModel()
 
                 ProfileScreen(
-                    userId = id,
+                    userId = id.orEmpty(),
+                    isOwn = false,
                     profileViewModel = viewModel,
                     onClickUserBlog = { id ->
                         navController.navigate("mind_blog_editor/$id")
                     },
-                    onSignOut = { navController.navigate("splashScreen") },
                     onCreateBlog = {
                         navController.navigate("mind_blog_editor/${blogViewModel.newBlogId()}")
                     },
                     onClickEditProfile = {
                         navController.navigate("edit_profile_screen")
                     },
+                    onClickSettings = { navController.navigate("settings_screen") },
                     onNavigateBack = { navController.popBackStack() }
                 )
             }

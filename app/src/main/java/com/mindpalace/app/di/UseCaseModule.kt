@@ -14,11 +14,11 @@ import com.mindpalace.app.domain.usecase.mind_blog.CreateBlogUseCase
 import com.mindpalace.app.domain.usecase.mind_blog.DeleteBlogUseCase
 import com.mindpalace.app.domain.usecase.mind_blog.GetAllBlogsUseCase
 import com.mindpalace.app.domain.usecase.mind_blog.GetBlogByIdUseCase
-import com.mindpalace.app.domain.usecase.mind_blog.GetLatestBlogsUseCase
 import com.mindpalace.app.domain.usecase.mind_blog.GetUserBlogUseCase
 import com.mindpalace.app.domain.usecase.mind_blog.MindBlogUseCases
 import com.mindpalace.app.domain.usecase.mind_blog.PublishBlogUseCase
 import com.mindpalace.app.domain.usecase.mind_blog.UpdateBlogUseCase
+import com.mindpalace.app.domain.usecase.mind_fragment.CountFragmentsUseCase
 import com.mindpalace.app.domain.usecase.mind_fragment.CreateFragmentUseCase
 import com.mindpalace.app.domain.usecase.mind_fragment.DeleteFragmentUseCase
 import com.mindpalace.app.domain.usecase.mind_fragment.GetAllFragmentsUseCase
@@ -113,7 +113,8 @@ object UseCaseModule {
             getAllFragments = GetAllFragmentsUseCase(repository),
             updateFragment = UpdateFragmentUseCase(repository),
             deleteFragment = DeleteFragmentUseCase(repository),
-            getFragment = GetFragmentUseCase(repository)
+            getFragment = GetFragmentUseCase(repository),
+            countFragments = CountFragmentsUseCase(repository)
         )
     }
 
@@ -125,7 +126,6 @@ object UseCaseModule {
         return MindBlogUseCases(
             createBlogUseCase = CreateBlogUseCase(repository),
             getAllBlogsUseCase = GetAllBlogsUseCase(repository),
-            getLatestBlogsUseCase = GetLatestBlogsUseCase(repository),
             getBlogByIdUseCase = GetBlogByIdUseCase(repository),
             getUserBlogUseCase = GetUserBlogUseCase(repository),
             updateBlogUseCase = UpdateBlogUseCase(repository),

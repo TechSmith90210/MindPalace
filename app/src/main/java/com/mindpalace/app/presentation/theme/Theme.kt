@@ -1,11 +1,13 @@
 package com.mindpalace.app.presentation.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 
 // Light theme colors
 private val LightColors = lightColorScheme(
@@ -87,6 +89,22 @@ private val DarkColors = darkColorScheme(
     errorContainer = Color(0xFF6B2429),
     onErrorContainer = Color(0xFFF9DCDE),
 )
+
+/**
+ * The plum top of Search, Blogs and Profile, the hill at the end of it, and shelves on the page. Text on
+ * the ground is [OnGround].
+ */
+class Ground(val color: Color, val hill: Color, val shelf: Color)
+
+private val LightGround = Ground(color = Color(0xFF4C3F48), hill = Color(0xFF5D4F59), shelf = Color(0xFF4C3F48))
+private val DarkGround = Ground(color = Color(0xFF443841), hill = Color(0xFF574A53), shelf = Color(0xFF574A53))
+
+val ColorScheme.ground: Ground
+    get() = if (background.luminance() > 0.5f) LightGround else DarkGround
+
+/** The page and ground of the light or dark theme, to show one while the other is in use. */
+fun themeSample(dark: Boolean): Pair<Color, Ground> =
+    if (dark) DarkColors.background to DarkGround else LightColors.background to LightGround
 
 // The fragment page is dark in both themes. In the light theme it has the colour of the ground of
 // Home at night.

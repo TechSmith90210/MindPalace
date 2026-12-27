@@ -1,10 +1,5 @@
 package com.mindpalace.app.presentation.components
 
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -26,16 +21,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.mindpalace.app.core.highlightQueryInTitle
+import com.mindpalace.app.core.markQuery
 import com.mindpalace.app.domain.home.Entry
 import java.time.LocalDate
 import java.time.YearMonth
@@ -58,44 +53,100 @@ fun EntryRow(
     monthShown: Boolean = false,
     open: Boolean = false
 ) {
+    ListRow(
+        entry.title, entry.words, onClick, modifier, query, open,
+        beside = { entry.day?.takeIf { showDay }?.let { DayMark(it, today, monthShown) } }
+    )
+}
+
+/** A card with [title] and [words], and something small [beside] it: a date or a face. */
+@Composable
+fun ListRow(
+    title: String,
+    words: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    query: String = "",
+    open: Boolean = false,
+    beside: @Composable () -> Unit
+) {
     Row(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Box(Modifier.width(44.dp)) {
-            entry.day?.takeIf { showDay }?.let { DayMark(it, today, monthShown) }
-        }
-        Column(
-            Modifier
-                .weight(1f)
-                .clip(cardShape)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                .clickable(role = Role.Button, onClickLabel = "Open", onClick = onClick)
-                .heightIn(min = CARD_HEIGHT)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.Center
-        ) {
-            val hasWords = entry.words.isNotBlank()
+        Box(Modifier.width(44.dp)) { beside() }
+        ListCard(title, words, onClick, Modifier.weight(1f), query, open)
+    }
+}
+
+@Composable
+fun ListCard(
+    title: String,
+    words: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    query: String = "",
+    open: Boolean = false,
+    titleLines: Int = if (words.isBlank()) 2 else 1
+) {
+    val mark = MaterialTheme.colorScheme.secondary.copy(alpha = 0.3f)
+    Column(
+        modifier
+            .clip(cardShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .clickable(role = Role.Button, onClickLabel = "Open", onClick = onClick)
+            .heightIn(min = CARD_HEIGHT)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(
+            markQuery(title, query, mark),
+            style = if (open) MaterialTheme.typography.titleMedium
+            else MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = titleLines,
+            overflow = TextOverflow.Ellipsis
+        )
+        if (words.isNotBlank()) {
             Text(
-                highlightQueryInTitle(entry.title, query),
-                style = if (open) MaterialTheme.typography.titleMedium
-                else MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = if (hasWords) 1 else 2,
-                overflow = TextOverflow.Ellipsis
+                markQuery(words, query, mark),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = if (open) 2 else 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = if (titleLines > 1) 3.dp else 0.dp)
             )
-            if (hasWords) {
-                Text(
-                    entry.words,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = if (open) 2 else 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+        }
+    }
+}
+
+/** The name of a list, with a number or a few words about it at the other end. */
+@Composable
+fun ListHeading(text: String, modifier: Modifier = Modifier, detail: String? = null) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier
+                .weight(1f)
+                .semantics { heading() }
+        )
+        if (detail != null) {
+            Text(
+                detail,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
@@ -109,31 +160,10 @@ val DaySpace = 12.dp
 /** The shape of a few rows, while the entries are on their way. */
 @Composable
 fun EntryPlaceholders(
-    animated: Boolean,
     modifier: Modifier = Modifier,
     rowModifier: (Int) -> Modifier = { Modifier }
 ) {
-    val color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
-    val pulse = if (animated) {
-        rememberInfiniteTransition(label = "placeholders").animateFloat(
-            initialValue = 1f,
-            targetValue = 0.45f,
-            animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
-            label = "pulse"
-        )
-    } else null
-    Column(
-        modifier
-            .graphicsLayer { alpha = pulse?.value ?: 1f }
-            .clearAndSetSemantics { contentDescription = "Loading your fragments" }
-    ) {
-        @Composable
-        fun Bar(width: Float, height: Dp) = Box(
-            Modifier
-                .fillMaxWidth(width)
-                .height(height)
-                .background(color, RoundedCornerShape(6.dp))
-        )
+    Column(modifier.loading("Loading your fragments")) {
         repeat(PLACEHOLDERS) { index ->
             if (index > 0) Spacer(Modifier.height(DaySpace))
             Row(
@@ -147,8 +177,8 @@ fun EntryPlaceholders(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Bar(0.7f, 26.dp)
-                    Bar(0.55f, 10.dp)
+                    PlaceholderBar(0.7f, 26.dp)
+                    PlaceholderBar(0.55f, 10.dp)
                 }
                 Column(
                     Modifier
@@ -158,8 +188,8 @@ fun EntryPlaceholders(
                         .padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)
                 ) {
-                    Bar(if (index % 2 == 0) 0.5f else 0.38f, 14.dp)
-                    Bar(if (index % 2 == 0) 0.85f else 0.95f, 10.dp)
+                    PlaceholderBar(if (index % 2 == 0) 0.5f else 0.38f, 14.dp)
+                    PlaceholderBar(if (index % 2 == 0) 0.85f else 0.95f, 10.dp)
                 }
             }
         }
@@ -167,6 +197,20 @@ fun EntryPlaceholders(
 }
 
 private const val PLACEHOLDERS = 3
+
+/** Stands in for a line of text. [width] is a part of the space there is. */
+@Composable
+fun PlaceholderBar(
+    width: Float,
+    height: Dp,
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+) = Box(
+    modifier
+        .fillMaxWidth(width)
+        .height(height)
+        .background(color, RoundedCornerShape(6.dp))
+)
 
 @Composable
 private fun DayMark(day: LocalDate, today: LocalDate, monthShown: Boolean) {

@@ -30,7 +30,8 @@ data class LoadedDocument<M>(
 
 sealed interface EditorState<out M> {
     data object Loading : EditorState<Nothing>
-    data class LoadFailed(val message: String) : EditorState<Nothing>
+    /** [reason] is null when the document could not be fetched, which is mostly the connection. */
+    data class LoadFailed(val reason: String?) : EditorState<Nothing>
     data class Conflict<M>(val document: LoadedDocument<M>, val draft: Draft) : EditorState<M>
 
     /** [saver] is null when the document is read only, so nothing can be written. */
@@ -107,9 +108,7 @@ abstract class DocumentEditorViewModel<M>(
             }
 
             val document = fetch(id, accountId).getOrElse {
-                return@launch fail(
-                    "Could not load this document. Any unsaved changes are kept on this device."
-                )
+                return@launch fail(null)
             }
             if (decodeContent(document.snapshot.content).isFailure) {
                 return@launch fail("This document's content is unreadable. It has not been changed.")
@@ -198,8 +197,8 @@ abstract class DocumentEditorViewModel<M>(
         }
     }
 
-    private fun fail(message: String) {
-        _state.value = EditorState.LoadFailed(message)
+    private fun fail(reason: String?) {
+        _state.value = EditorState.LoadFailed(reason)
     }
 
     /** Leaves the editor only after the server confirms the deletion. */

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
     <exclude domain="sharedpref" path="com.mindpalace.app_preferences.xml" />
+    <exclude domain="sharedpref" path="look.xml" />
     <exclude domain="database" path="editor_drafts.db" />
     <exclude domain="database" path="editor_drafts.db-wal" />
     <exclude domain="database" path="editor_drafts.db-shm" />
