@@ -1,6 +1,7 @@
 package com.mindpalace.app.presentation
 
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -8,8 +9,11 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.ui.Modifier
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.core.view.WindowCompat
 import androidx.navigation.compose.rememberNavController
 import com.mindpalace.app.presentation.navigation.MindNavigator
+import com.mindpalace.app.presentation.screens.onboarding.splash.LOADER_DELAY_MILLIS
 import com.mindpalace.app.presentation.theme.MindPalaceTheme
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -18,6 +22,23 @@ class MainActivity : ComponentActivity() {
 
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
+        // A restored activity already has its screen.
+        var started = savedInstanceState != null
+        // Android's splash screen cannot show a loader, so a slow start continues in SplashScreen.
+        val slowAt = SystemClock.uptimeMillis() + LOADER_DELAY_MILLIS
+        installSplashScreen().apply {
+            setKeepOnScreenCondition { !started && SystemClock.uptimeMillis() < slowAt }
+            // Android would fade the logo out first, so it would blink before SplashScreen's own.
+            setOnExitAnimationListener { splash ->
+                val bars = WindowCompat.getInsetsController(window, window.decorView)
+                val darkStatus = bars.isAppearanceLightStatusBars
+                val darkNavigation = bars.isAppearanceLightNavigationBars
+                splash.remove()
+                // remove() sets the icon colours of the splash theme.
+                bars.isAppearanceLightStatusBars = darkStatus
+                bars.isAppearanceLightNavigationBars = darkNavigation
+            }
+        }
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
             navigationBarStyle = SystemBarStyle.auto(
@@ -25,6 +46,8 @@ class MainActivity : ComponentActivity() {
                 android.graphics.Color.TRANSPARENT
             )
         )
+        // Otherwise Android draws a pale strip behind the 3-button navigation bar.
+        window.isNavigationBarContrastEnforced = false
 
         setContent {
             MindPalaceTheme {
@@ -34,6 +57,7 @@ class MainActivity : ComponentActivity() {
                 // Passing everything into the NotesApp composable
                 MindNavigator(
                     navController = navController,
+                    onStarted = { started = true },
                     modifier = Modifier.fillMaxSize()
                 )
             }

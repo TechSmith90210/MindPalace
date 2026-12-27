@@ -1,5 +1,10 @@
 package com.mindpalace.app.presentation.navigation
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -28,7 +33,10 @@ import com.mindpalace.app.presentation.screens.settings.SettingsScreen
 
 @Composable
 fun MindNavigator(
-    navController: NavHostController, modifier: Modifier = Modifier
+    navController: NavHostController,
+    /** The first screen is known, so the splash screen can go. */
+    onStarted: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
 
     // Removes the finished splash, sign-in and onboarding screens from the back stack.
@@ -39,15 +47,27 @@ fun MindNavigator(
         }
     }
 
-    NavHost(navController = navController, startDestination = "splashScreen") {
+    // The first screen is simply there when the splash screen goes.
+    NavHost(
+        navController = navController,
+        startDestination = "splashScreen",
+        enterTransition = {
+            if (initialState.destination.route == "splashScreen") EnterTransition.None
+            else fadeIn(tween(700))
+        },
+        exitTransition = {
+            if (initialState.destination.route == "splashScreen") ExitTransition.None
+            else fadeOut(tween(700))
+        }
+    ) {
         // splash screen nav
         composable("splashScreen") {
             val splashViewModel: SplashViewModel = hiltViewModel()
 
             SplashScreen(
-                onNavigateToWelcome = { replaceAll("welcomeScreen") },
-                onNavigateToHome = { replaceAll("rootScreen") },
-                onNavigateToOnboarding = { replaceAll("avatarSelectorScreen") },
+                onNavigateToWelcome = { replaceAll("welcomeScreen"); onStarted() },
+                onNavigateToHome = { replaceAll("rootScreen"); onStarted() },
+                onNavigateToOnboarding = { replaceAll("avatarSelectorScreen"); onStarted() },
                 viewModel = splashViewModel
             )
         }
