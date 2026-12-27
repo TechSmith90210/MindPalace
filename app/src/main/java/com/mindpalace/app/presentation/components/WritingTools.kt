@@ -27,6 +27,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -136,9 +137,11 @@ fun WritingTools(
             Tools.Colors -> Row(
                 Modifier.weight(1f), horizontalArrangement = Arrangement.SpaceEvenly
             ) {
+                val darkPage = MaterialTheme.colorScheme.background.luminance() < 0.5f
                 TextColors.forEach { color ->
-                    ColorTool(color.name, color.onDark, on = style.color == color.onDark, text) {
-                        it.toggleSpanStyle(SpanStyle(color = color.onDark))
+                    val shade = if (darkPage) color.onDark else color.stored
+                    ColorTool(color.name, shade, on = style.color == shade, text) {
+                        it.toggleSpanStyle(SpanStyle(color = shade))
                     }
                 }
             }

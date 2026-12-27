@@ -19,9 +19,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.semantics.Role
@@ -103,7 +105,7 @@ private fun BookOnShelf(book: Book, onClick: () -> Unit, modifier: Modifier) {
         modifier
             .height(height(book.id))
             .clip(bookShape)
-            .background(BookCovers[(book.id.hashCode() / 7).mod(BookCovers.size)])
+            .background(bookColor(book.id))
             .clickable(
                 role = Role.Button,
                 onClickLabel = if (book.isDraft) "Carry on writing" else "Read",
@@ -164,25 +166,64 @@ private val bookShape =
 /** Books differ a little, as on any shelf. */
 private fun height(id: String): Dp = (212 + 7 * (id.hashCode() / 31).mod(4)).dp
 
-/** A blog always has the same one. The part above [seen], in drawing units, is what shows. */
+/** The cover of a book across the top of its page, with the page itself in front of it. */
 @Composable
-private fun Picture(id: String, seen: Float, modifier: Modifier, spine: Dp = 9.dp) {
+fun BookCover(id: String, modifier: Modifier = Modifier) {
+    val page = MaterialTheme.colorScheme.background
+    Box(modifier.clipToBounds().background(bookColor(id))) {
+        Picture(id, seen = 96f, Modifier.fillMaxSize(), spine = null, unit = 1.9.dp)
+        HillEdge(
+            Color.Transparent, page,
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(64.dp)
+        )
+    }
+}
+
+fun bookColor(id: String): Color = BookCovers[(id.hashCode() / 7).mod(BookCovers.size)]
+
+/**
+ * A blog always has the same one. The part above [seen], in drawing units, is what shows. Where a
+ * [unit] is too small to fill the width, the ground is stretched and what stands on it is not.
+ */
+@Composable
+private fun Picture(
+    id: String, seen: Float, modifier: Modifier, spine: Dp? = 9.dp, unit: Dp? = null
+) {
     val picture = pictures[id.hashCode().mod(pictures.size)]
     Canvas(modifier) {
-        val unit = size.width / 120f
-        translate(top = size.height - seen * unit) {
-            scale(unit, unit, Offset.Zero) {
-                picture.forEach { (shape, color) -> drawPath(shape, color) }
+        val across = size.width / 120f
+        val up = unit?.toPx() ?: across
+        translate(top = size.height - seen * up) {
+            picture.forEach { shape ->
+                if (shape.wide) {
+                    scale(across, up, Offset.Zero) { drawPath(shape.path, shape.color) }
+                } else {
+                    translate(left = shape.middle * (across - up)) {
+                        scale(up, up, Offset.Zero) { drawPath(shape.path, shape.color) }
+                    }
+                }
             }
         }
-        drawRect(light(0.2f), Offset(spine.toPx(), 0f), Size(1.5.dp.toPx(), size.height))
+        if (spine != null) {
+            drawRect(light(0.2f), Offset(spine.toPx(), 0f), Size(1.5.dp.toPx(), size.height))
+        }
     }
+}
+
+/** A part of a picture. A [wide] one goes from side to side. */
+private class Shape(val path: Path, val color: Color, val wide: Boolean) {
+    val middle = path.getBounds().center.x
 }
 
 private fun light(alpha: Float): Color = OnGround.copy(alpha = alpha)
 
 private fun circle(x: Float, y: Float, radius: Float) =
     "M${x - radius} ${y}a$radius $radius 0 1 0 ${2 * radius} 0a$radius $radius 0 1 0 ${-2 * radius} 0Z"
+
+private const val SNOW = "M30 22L40 32L30 36L20 30ZM82 34L91 41L82 44L73 41.5Z"
 
 /** What MindPalace is made of, in 120 units across. */
 private val pictures by lazy {
@@ -209,7 +250,7 @@ private val pictures by lazy {
         // Mountains
         listOf(
             "M0 46L30 22L60 52L82 34L120 62V150H0Z" to light(0.22f),
-            "M30 22L40 32L30 36L20 30ZM82 34L91 41L82 44L73 41.5Z" to light(0.55f),
+            SNOW to light(0.55f),
             "M0 72C36 58 84 78 120 64V150H0Z" to BookForeground
         ),
         // A lit archway
@@ -225,5 +266,10 @@ private val pictures by lazy {
             circle(96f, 18f, 1.8f) + circle(78f, 28f, 1.4f) + circle(22f, 14f, 1.6f) to light(0.8f),
             "M0 72C30 80 70 60 120 74V150H0Z" to BookForeground
         )
-    ).map { picture -> picture.map { (shape, color) -> path(shape) to color } }
+    ).map { picture ->
+        // The snow has to stay on its mountains.
+        picture.map { (shape, color) ->
+            Shape(path(shape), color, wide = shape.startsWith("M0 ") || shape == SNOW)
+        }
+    }
 }

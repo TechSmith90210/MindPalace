@@ -1,39 +1,25 @@
 package com.mindpalace.app.presentation.screens.mind_fragment
 
-import android.content.res.Configuration
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -43,62 +29,45 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.mindpalace.app.core.timeOfDay
-import com.mindpalace.app.presentation.components.MessageSpace
-import com.mindpalace.app.presentation.components.PalaceSheet
-import com.mindpalace.app.presentation.components.PalaceDialog
 import com.mindpalace.app.R
 import com.mindpalace.app.core.longDay
 import com.mindpalace.app.core.parseStoredTime
+import com.mindpalace.app.core.timeOfDay
 import com.mindpalace.app.domain.editor.SaveStatus
-import com.mindpalace.app.presentation.components.BlockComponent
+import com.mindpalace.app.presentation.components.PalaceDialog
+import com.mindpalace.app.presentation.components.PalaceSheet
 import com.mindpalace.app.presentation.components.QUESTION
-import com.mindpalace.app.presentation.components.RichTextBlock
 import com.mindpalace.app.presentation.components.StatusBarIcons
-import com.mindpalace.app.presentation.components.WritingTools
-import com.mindpalace.app.presentation.components.rememberSpeech
 import com.mindpalace.app.presentation.editor.AutoSave
 import com.mindpalace.app.presentation.editor.EditorFields
 import com.mindpalace.app.presentation.editor.EditorState
 import com.mindpalace.app.presentation.editor.EditorUnavailable
+import com.mindpalace.app.presentation.editor.SIDE
 import com.mindpalace.app.presentation.editor.SaveStatusLabel
 import com.mindpalace.app.presentation.editor.SaveStatusRow
+import com.mindpalace.app.presentation.editor.TitleField
+import com.mindpalace.app.presentation.editor.WritingPage
+import com.mindpalace.app.presentation.editor.isEmpty
 import com.mindpalace.app.presentation.screens.home.RestingHills
 import com.mindpalace.app.presentation.screens.home.nearHill
 import com.mindpalace.app.presentation.theme.FragmentPageTheme
-import com.mohamedrejeb.richeditor.model.RichTextState
-import com.mohamedrejeb.richeditor.model.rememberRichTextState
 import java.time.ZonedDateTime
 import kotlin.math.max
 
@@ -163,189 +132,77 @@ private fun FragmentPage(
     onNavigateBack: () -> Unit
 ) {
     var title by fields.title
-    val blocks = fields.blocks
-    val blockStates = fields.blockStates
     val page = MaterialTheme.colorScheme.background
-
     val titleFocus = remember { FocusRequester() }
-    val focusRequesters = remember { mutableStateMapOf<String, FocusRequester>() }
-    // The paragraph being written. Null in the title and while reading.
-    var focusBlockId by remember { mutableStateOf<String?>(null) }
-
-    val density = LocalDensity.current
-    val keyboard = WindowInsets.ime.getBottom(density)
-    var focused by remember { mutableStateOf(false) }
-    val writing = keyboard > 0 || (focused && hasHardwareKeyboard())
-    val statusBar = with(density) { WindowInsets.statusBars.getTop(density).toDp() }
-    val navigationBar = with(density) { WindowInsets.navigationBars.getBottom(density).toDp() }
-    val keyboardHeight =
-        if (writing) max(with(density) { keyboard.toDp() }, navigationBar) else 0.dp
-    val reading by animateFloatAsState(if (writing) 0f else 1f, tween(250), label = "reading")
-
-    // Without the keyboard this is a page to read, so there is no cursor either.
     val focus = LocalFocusManager.current
-    val keyboardOpen = keyboard > 0
-    var wasOpen by remember { mutableStateOf(false) }
-    LaunchedEffect(keyboardOpen) {
-        if (wasOpen && !keyboardOpen) {
-            focus.clearFocus()
-            focusBlockId = null
-        }
-        wasOpen = keyboardOpen
-    }
-
-    // A paragraph out of sight does not exist for the list, so it could not take the focus.
-    val list = rememberLazyListState()
-    LaunchedEffect(focusBlockId) {
-        val index = blocks.indexOfFirst { it.id == focusBlockId }
-        if (index < 0) return@LaunchedEffect
-        // A new paragraph has its place in the list after the next frame.
-        withFrameNanos { }
-        val layout = list.layoutInfo
-        val inSight = layout.visibleItemsInfo
-        if (inSight.isEmpty() || inSight.any { it.key == focusBlockId }) return@LaunchedEffect
-        val below = index + 1 >= inSight.last().index
-        val fromBottom = with(density) { 72.dp.roundToPx() }
-        list.animateScrollToItem(
-            index + 1, if (below) fromBottom - layout.viewportSize.height else 0
-        )
-    }
-
-    // Messages stay above the tools.
-    MessageSpace(if (writing) keyboardHeight + 68.dp else 0.dp)
-
-    // Kept, because the page loses the focus while Android listens.
-    var speakInto by rememberSaveable { mutableStateOf<String?>(null) }
-    val listen = rememberSpeech { words ->
-        val block = blocks.find { it.id == speakInto } ?: blocks.last()
-        blockStates.getOrPut(block.id) { RichTextState() }.addSpoken(words)
-    }
-
-    fun removeBlock(index: Int) {
-        if (index < 0 || blocks.size <= 1) return
-        blocks.removeAt(index)
-        focusBlockId = blocks[max(index - 1, 0)].id
-    }
-
-    fun moveBlock(by: Int) {
-        val index = blocks.indexOfFirst { it.id == focusBlockId }
-        if (index < 0 || index + by !in blocks.indices) return
-        blocks.add(index + by, blocks.removeAt(index))
-    }
+    val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
     var showMenu by remember { mutableStateOf(false) }
     var askToDelete by remember { mutableStateOf(false) }
 
-    Box(Modifier.fillMaxSize()) {
-        // While writing, the hills stay above the keyboard, behind the words.
-        if (reading < 1f) {
-            Column(
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .graphicsLayer { alpha = 1f - reading }
-            ) {
-                RestingHills(
-                    page,
+    WritingPage(
+        fields = fields,
+        canEdit = true,
+        placeholder = "Write a line or two",
+        arrangement = LastAtBottom,
+        behind = { writing ->
+            // While writing, the hills stay above the keyboard, behind the words.
+            if (writing.reading() < 1f) {
+                Column(
                     Modifier
-                        .fillMaxWidth()
-                        .height(HILLS_HEIGHT)
-                )
-                Spacer(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(keyboardHeight)
-                        .background(nearHill(page))
-                )
+                        .align(Alignment.BottomCenter)
+                        .graphicsLayer { alpha = 1f - writing.reading() }
+                ) {
+                    RestingHills(
+                        page,
+                        Modifier
+                            .fillMaxWidth()
+                            .height(HILLS_HEIGHT)
+                    )
+                    Spacer(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(writing.keyboardHeight)
+                            .background(nearHill(page))
+                    )
+                }
             }
-        }
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(top = statusBar, bottom = keyboardHeight)
-        ) {
-            TopBar(status, onNavigateBack, onMenu = {
-                focus.clearFocus()
-                showMenu = true
-            })
-            problem()
-            LazyColumn(
-                state = list,
-                verticalArrangement = LastAtBottom,
+        },
+        bar = {
+            Column(Modifier.padding(top = statusBar)) {
+                TopBar(status, onNavigateBack, onMenu = {
+                    focus.clearFocus()
+                    showMenu = true
+                })
+                problem()
+            }
+        },
+        header = { writing ->
+            LaunchedEffect(fields) {
+                if (startWriting && title.isBlank() && fields.isEmpty()) titleFocus.requestFocus()
+            }
+            TitleField(
+                title,
+                onChange = { title = it },
+                onNext = writing.toText,
+                placeholder = QUESTION,
                 modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .onFocusChanged { focused = it.hasFocus }
-                    // A tap below the words goes on writing after them.
-                    .pointerInput(fields) {
-                        detectTapGestures { focusBlockId = blocks.last().id }
-                    }
-            ) {
-                item(key = "title") {
-                    LaunchedEffect(fields) {
-                        if (startWriting && title.isBlank() && fields.isEmpty()) {
-                            titleFocus.requestFocus()
-                        }
-                    }
-                    Title(
-                        title,
-                        onChange = { title = it },
-                        onNext = { focusBlockId = blocks.first().id },
-                        modifier = Modifier
-                            .focusRequester(titleFocus)
-                            .onFocusChanged { if (it.isFocused) focusBlockId = null }
-                    )
-                }
-                itemsIndexed(blocks, key = { _, block -> block.id }) { index, block ->
-                    val blockState = blockStates.getOrPut(block.id) { rememberRichTextState() }
-                    val focusRequester = focusRequesters.getOrPut(block.id) { FocusRequester() }
-                    LaunchedEffect(focusBlockId) {
-                        if (focusBlockId == block.id) focusRequester.requestFocus()
-                    }
-                    BlockComponent(
-                        richTextState = blockState,
-                        onNormalInsert = {
-                            val newBlock = RichTextBlock()
-                            blocks.add(blocks.indexOf(block) + 1, newBlock)
-                            focusBlockId = newBlock.id
-                        },
-                        onDeleteBlock = { removeBlock(blocks.indexOf(block)) },
-                        focusRequester = focusRequester,
-                        onFocused = { focusBlockId = block.id },
-                        placeholder = if (index == 0 && fields.isEmpty()) "Write a line or two" else "",
-                        placeholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textStyle = MaterialTheme.typography.bodyLarge.copy(
-                            fontWeight = FontWeight.Medium
-                        ),
-                        contentPadding = PaddingValues(horizontal = SIDE, vertical = 6.dp)
-                    )
-                }
-                item(key = "hills") {
-                    if (writing) {
-                        Spacer(Modifier.height(32.dp))
-                    } else {
-                        SignedHills(
-                            written, navigationBar, Modifier.graphicsLayer { alpha = reading }
-                        )
-                    }
-                }
-            }
-            AnimatedVisibility(writing, enter = fadeIn(), exit = fadeOut()) {
-                WritingTools(
-                    text = focusBlockId?.let { blockStates[it] },
-                    onSpeak = {
-                        speakInto = focusBlockId
-                        listen()
-                    },
-                    onMoveUp = { moveBlock(-1) },
-                    onMoveDown = { moveBlock(1) },
-                    onDeleteParagraph = {
-                        removeBlock(blocks.indexOfFirst { it.id == focusBlockId })
-                    },
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                    .padding(horizontal = SIDE, vertical = 8.dp)
+                    .focusRequester(titleFocus)
+                    .onFocusChanged { if (it.isFocused) writing.leaveText() }
+            )
+        },
+        footer = { writing ->
+            if (writing.now) {
+                Spacer(Modifier.height(32.dp))
+            } else {
+                SignedHills(
+                    written, writing.navigationBar,
+                    Modifier.graphicsLayer { alpha = writing.reading() }
                 )
             }
         }
-    }
+    )
 
     if (showMenu) {
         PalaceSheet(onDismiss = { showMenu = false }) {
@@ -361,7 +218,7 @@ private fun FragmentPage(
         PalaceDialog(
             title = "Delete this fragment?",
             text = "It is deleted for good. You can’t undo this.",
-            confirm = "Delete",
+            confirm = "Hold to delete",
             onConfirm = {
                 askToDelete = false
                 onDelete()
@@ -391,42 +248,6 @@ private fun TopBar(status: SaveStatus, onNavigateBack: () -> Unit, onMenu: () ->
             Icon(painterResource(R.drawable.more_line), contentDescription = "Fragment options")
         }
     }
-}
-
-@Composable
-private fun Title(
-    title: String, onChange: (String) -> Unit, onNext: () -> Unit, modifier: Modifier = Modifier
-) {
-    val style = MaterialTheme.typography.headlineLarge
-    BasicTextField(
-        value = title,
-        onValueChange = onChange,
-        modifier = modifier
-            // A hardware keyboard would add a line to the title.
-            .onPreviewKeyEvent {
-                val enter = it.key == Key.Enter || it.key == Key.NumPadEnter
-                if (enter && it.type == KeyEventType.KeyDown) onNext()
-                enter
-            }
-            .fillMaxWidth()
-            .padding(start = SIDE, end = SIDE, top = 8.dp, bottom = 8.dp),
-        textStyle = style.copy(color = MaterialTheme.colorScheme.onBackground),
-        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-        keyboardOptions = KeyboardOptions(
-            capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next
-        ),
-        keyboardActions = KeyboardActions(onNext = { onNext() }),
-        decorationBox = { field ->
-            Box {
-                if (title.isEmpty()) {
-                    Text(
-                        QUESTION, style = style, color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                field()
-            }
-        }
-    )
 }
 
 /** The end of the page: the date it was written, on the near hill. */
@@ -466,22 +287,6 @@ private fun SignedHills(written: ZonedDateTime?, navigationBar: Dp, modifier: Mo
     }
 }
 
-private fun EditorFields.isEmpty() =
-    blocks.all { blockStates[it.id]?.annotatedString?.text.isNullOrBlank() }
-
-/** Puts what was said where the cursor was, with a space before it. */
-private fun RichTextState.addSpoken(words: String) {
-    val before = annotatedString.text.take(selection.min).lastOrNull()
-    addTextAfterSelection(if (before == null || before.isWhitespace()) words else " $words")
-}
-
-/** With one, Android shows no keyboard on the screen. */
-@Composable
-private fun hasHardwareKeyboard(): Boolean = LocalConfiguration.current.let {
-    it.keyboard == Configuration.KEYBOARD_QWERTY &&
-        it.hardKeyboardHidden == Configuration.HARDKEYBOARDHIDDEN_NO
-}
-
 /** The last item is at the bottom of a short page, and after the words of a long one. */
 private object LastAtBottom : Arrangement.Vertical {
     override fun Density.arrange(totalSize: Int, sizes: IntArray, outPositions: IntArray) {
@@ -494,5 +299,4 @@ private object LastAtBottom : Arrangement.Vertical {
     }
 }
 
-private val SIDE = 20.dp
 private val HILLS_HEIGHT = 226.dp

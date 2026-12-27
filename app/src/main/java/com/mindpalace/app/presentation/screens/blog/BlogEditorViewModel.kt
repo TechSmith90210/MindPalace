@@ -43,6 +43,14 @@ class BlogEditorViewModel @Inject constructor(
     private val _publishing = MutableStateFlow<PublishState>(PublishState.Idle)
     val publishing: StateFlow<PublishState> = _publishing.asStateFlow()
 
+    /** The page rises into place only the first time. */
+    var hasOpened = false
+
+    /** The user was told that publishing failed. */
+    fun publishFailureShown() {
+        if (_publishing.value is PublishState.Failed) _publishing.value = PublishState.Idle
+    }
+
     /** Publishes only what the server has confirmed, so readers never get an older text. */
     fun publish() {
         val ready = state.value as? EditorState.Ready<MindBlogWithUser> ?: return

@@ -174,7 +174,7 @@ private fun RowScope.Bar(
         Choice("Everyone", !yours, color) { onChoose(false) }
         Choice("Yours", yours, color) { onChoose(true) }
     }
-    BarAction("Write", R.drawable.add_fill, color, onWrite)
+    BarAction("Write", R.drawable.add_fill, color, onClick = onWrite)
 }
 
 @Composable

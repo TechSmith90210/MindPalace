@@ -24,18 +24,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import com.mindpalace.app.presentation.components.ErrorState
-import com.mindpalace.app.presentation.components.Missing
-import com.mindpalace.app.presentation.components.PalaceDialog
 import com.mindpalace.app.domain.editor.DocumentSaver
 import com.mindpalace.app.domain.editor.DocumentSnapshot
 import com.mindpalace.app.domain.editor.SaveStatus
 import com.mindpalace.app.domain.editor.decodeContent
 import com.mindpalace.app.domain.editor.encodeContent
+import com.mindpalace.app.presentation.components.ErrorState
+import com.mindpalace.app.presentation.components.Missing
+import com.mindpalace.app.presentation.components.PalaceDialog
 import com.mindpalace.app.presentation.components.RichTextBlock
 import com.mindpalace.app.presentation.theme.htmlOnDark
 import com.mindpalace.app.presentation.theme.htmlToStore
@@ -141,7 +142,11 @@ fun SaveStatusRow(saver: DocumentSaver, deleteError: String?, onUseSavedVersion:
 
 /** One quiet word for the top bar. Problems need [SaveStatusRow]. */
 @Composable
-fun SaveStatusLabel(status: SaveStatus, modifier: Modifier = Modifier) {
+fun SaveStatusLabel(
+    status: SaveStatus,
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.onSurfaceVariant
+) {
     Text(
         text = when (status) {
             SaveStatus.Saved -> "Saved"
@@ -149,7 +154,7 @@ fun SaveStatusLabel(status: SaveStatus, modifier: Modifier = Modifier) {
             else -> ""
         },
         style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = color,
         modifier = modifier
     )
 }

@@ -50,8 +50,9 @@ import androidx.core.view.WindowCompat
 import kotlinx.coroutines.launch
 
 /**
- * A question in the middle of the screen. The first answer is a full button, red when it cannot be
- * undone ([danger]), and one to keep pressed with [hold]. [onLeave] is for a tap outside and Back.
+ * A question in the middle of the screen. The first answer is a full button. With [hold] it has to
+ * be kept pressed, and with [danger], for what cannot be undone, it is also red. [onLeave] is for a
+ * tap outside and Back.
  */
 @Composable
 fun PalaceDialog(
@@ -96,15 +97,15 @@ fun PalaceDialog(
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(top = 6.dp, bottom = 20.dp)
                 )
-                if (hold) HoldButton(confirm, onConfirm) else Button(
+                if (hold || danger) HoldButton(confirm, onConfirm, danger = danger) else Button(
                     onClick = onConfirm,
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 50.dp),
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (danger) colors.error else colors.secondary,
-                        contentColor = if (danger) colors.onError else colors.onSecondary
+                        containerColor = colors.secondary,
+                        contentColor = colors.onSecondary
                     )
                 ) { ButtonText(confirm) }
                 TextButton(

@@ -73,7 +73,8 @@ fun RootScreen(
 
 
     // Draws behind the navigation bar and leaves room for it itself.
-    val onFragment = currentRoute?.startsWith("mind_fragment_editor") == true
+    val onDocument = currentRoute?.startsWith("mind_fragment_editor") == true ||
+            currentRoute?.startsWith("mind_blog_editor") == true
 
     val screenLayer = rememberGraphicsLayer()
 
@@ -92,7 +93,7 @@ fun RootScreen(
         content = { padding ->
             // Tab screens draw behind the bar and leave this space at the end of their content.
             val barSpace = if (showBottomBar) padding.calculateBottomPadding() else 0.dp
-            // Pages with a sky or plum ground, and the fragment page, draw behind the status bar.
+            // Pages with a sky or plum ground, and the pages for writing, draw behind the status bar.
             val belowStatusBar = Modifier.padding(top = padding.calculateTopPadding())
             MessageSpace(barSpace)
             CompositionLocalProvider(LocalBottomBarSpace provides barSpace) {
@@ -104,7 +105,7 @@ fun RootScreen(
                         .fillMaxSize()
                         .recordInto(screenLayer)
                         .padding(
-                            bottom = if (showBottomBar || onFragment) 0.dp
+                            bottom = if (showBottomBar || onDocument) 0.dp
                             else padding.calculateBottomPadding()
                         )
                         .consumeWindowInsets(padding)
@@ -178,15 +179,13 @@ fun RootScreen(
                     composable("mind_blog_editor/{id}") { backStackEntry ->
                         val id = backStackEntry.arguments?.getString("id")
                         if (id != null) {
-                            Box(belowStatusBar) {
-                                MindBlogEditorScreen(
-                                    blogId = id,
-                                    onNavigateBack = { bottomNavController.popBackStack() },
-                                    onClickAuthor = { id ->
-                                        bottomNavController.navigate("profile_screen/$id")
-                                    }
-                                )
-                            }
+                            MindBlogEditorScreen(
+                                blogId = id,
+                                onNavigateBack = { bottomNavController.popBackStack() },
+                                onClickAuthor = { id ->
+                                    bottomNavController.navigate("profile_screen/$id")
+                                }
+                            )
                         } else {
                             bottomNavController.popBackStack()
                         }

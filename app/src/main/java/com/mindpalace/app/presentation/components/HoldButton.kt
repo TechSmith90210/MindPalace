@@ -48,8 +48,11 @@ private object FullTime : MotionDurationScale {
  * screen reader does it at once, because it cannot hold and has already read out what it does.
  */
 @Composable
-fun HoldButton(text: String, onHeld: () -> Unit, modifier: Modifier = Modifier) {
+fun HoldButton(
+    text: String, onHeld: () -> Unit, modifier: Modifier = Modifier, danger: Boolean = false
+) {
     val colors = MaterialTheme.colorScheme
+    val fill = if (danger) colors.error else colors.secondary
     val held by rememberUpdatedState(onHeld)
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
@@ -58,7 +61,7 @@ fun HoldButton(text: String, onHeld: () -> Unit, modifier: Modifier = Modifier) 
         modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(colors.secondary.copy(alpha = 0.28f))
+            .background(fill.copy(alpha = 0.28f))
             .pointerInput(Unit) {
                 detectTapGestures(onPress = {
                     val filling = scope.launch {
@@ -86,12 +89,12 @@ fun HoldButton(text: String, onHeld: () -> Unit, modifier: Modifier = Modifier) 
     ) {
         Label(text, colors.onSurface)
         Label(
-            text, colors.onSecondary,
+            text, if (danger) colors.onError else colors.onSecondary,
             Modifier
                 .drawWithContent {
                     clipRect(right = size.width * filled.value) { this@drawWithContent.drawContent() }
                 }
-                .background(colors.secondary)
+                .background(fill)
         )
     }
 }

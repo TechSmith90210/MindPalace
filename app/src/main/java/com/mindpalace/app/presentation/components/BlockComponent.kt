@@ -40,11 +40,11 @@ fun BlockComponent(
     onDeleteBlock: () -> Unit,
     focusRequester: FocusRequester,
     onFocused: () -> Unit,
-    isEditor : Boolean = true,
-    placeholder: String = "Start writing…",
-    placeholderColor: Color = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
-    textStyle: TextStyle = MaterialTheme.typography.titleSmall,
-    contentPadding: PaddingValues = PaddingValues(16.dp)
+    isEditor: Boolean,
+    placeholder: String,
+    placeholderColor: Color,
+    textStyle: TextStyle,
+    contentPadding: PaddingValues
 ) {
     var lastText by remember { mutableStateOf("") }
 

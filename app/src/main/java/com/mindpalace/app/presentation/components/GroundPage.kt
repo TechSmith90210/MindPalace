@@ -185,15 +185,19 @@ fun BarButton(icon: Int, description: String, color: Color, onClick: () -> Unit)
 
 /** The one thing to do on a page, at the end of its bar. */
 @Composable
-fun BarAction(text: String, icon: Int, color: Color, onClick: () -> Unit) {
+fun BarAction(
+    text: String,
+    icon: Int,
+    color: Color,
+    modifier: Modifier = Modifier.padding(end = 20.dp),
+    onClick: () -> Unit
+) {
     Surface(
         onClick = onClick,
         shape = CircleShape,
         color = color.copy(alpha = 0.14f),
         contentColor = color,
-        modifier = Modifier
-            .padding(end = 20.dp)
-            .semantics { role = Role.Button }
+        modifier = modifier.semantics { role = Role.Button }
     ) {
         Row(
             Modifier

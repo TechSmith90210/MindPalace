@@ -1,9 +1,9 @@
 package com.mindpalace.app.core
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZoneId
 
 class TimeFormatTest {
@@ -11,8 +11,8 @@ class TimeFormatTest {
     fun `stored UTC times are shown in the reader's own time`() {
         val india = ZoneId.of("Asia/Kolkata")
         listOf("2026-12-26T21:03:00.123456", "2026-12-26T21:03:00.123Z").forEach {
-            val shown = formatCustomDateTime(it, india)
-            assertTrue(shown, shown.startsWith("27 Dec 2026, 02:33"))
+            val shown = parseStoredTime(it, india)!!.toLocalDateTime()
+            assertEquals(LocalDateTime.of(2026, 12, 27, 2, 33), shown.withNano(0))
         }
     }
 

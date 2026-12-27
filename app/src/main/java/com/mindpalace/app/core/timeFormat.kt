@@ -59,10 +59,3 @@ fun monthAndYear(input: String, zone: ZoneId = ZoneId.systemDefault()): String? 
         ?: runCatching { LocalDate.parse(input) }.getOrNull()
     return day?.format(DateTimeFormatter.ofPattern("MMMM yyyy"))
 }
-
-fun formatCustomDateTime(input: String, zone: ZoneId = ZoneId.systemDefault()): String {
-    if (input.isBlank()) return "Unknown"
-    return parseStoredTime(input, zone)
-        ?.format(DateTimeFormatter.ofPattern("dd MMM yyyy, hh:mm a"))
-        ?: "Invalid date"
-}
