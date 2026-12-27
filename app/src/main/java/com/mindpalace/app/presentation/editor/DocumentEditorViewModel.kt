@@ -12,6 +12,7 @@ import com.mindpalace.app.domain.editor.DraftStore
 import com.mindpalace.app.domain.editor.blankSnapshot
 import com.mindpalace.app.domain.editor.decodeContent
 import com.mindpalace.app.domain.editor.reconcileDraft
+import com.mindpalace.app.domain.editor.textSnapshot
 import io.github.jan.supabase.auth.auth
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -93,12 +94,14 @@ abstract class DocumentEditorViewModel<M>(
                 return@launch
             }
             if (existing == null) {
-                val isNew = sessions.takeNew(id)
-                val unsent = if (isNew) null else runCatching { drafts.load(key) }.getOrElse {
+                val newText = sessions.takeNew(id)
+                val unsent = if (newText != null) null else runCatching { drafts.load(key) }.getOrElse {
                     return@launch fail("Could not read unsaved changes on this device.")
                 }?.takeIf { it.isNew }
-                if (isNew || unsent != null) {
-                    openNew(key, newMeta(id, accountId), unsent?.snapshot)
+                if (newText != null || unsent != null) {
+                    val unsaved = unsent?.snapshot
+                        ?: newText?.takeIf { it.isNotBlank() }?.let(::textSnapshot)
+                    openNew(key, newMeta(id, accountId), unsaved)
                     return@launch
                 }
             }

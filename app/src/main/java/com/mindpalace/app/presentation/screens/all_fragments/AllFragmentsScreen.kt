@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -58,7 +60,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.mindpalace.app.R
 import com.mindpalace.app.core.SupabaseClient
 import com.mindpalace.app.domain.home.toEntry
-import com.mindpalace.app.presentation.components.DayDivider
+import com.mindpalace.app.presentation.components.DaySpace
 import com.mindpalace.app.presentation.components.EntryRow
 import com.mindpalace.app.presentation.components.LoadingScreen
 import com.mindpalace.app.presentation.screens.mind_fragment.MindFragmentState
@@ -222,7 +224,7 @@ fun AllFragmentsScreen(
                                     previous.day?.let(YearMonth::from) != entry.day?.let(YearMonth::from)
                             Column(Modifier.animateItem()) {
                                 if (newMonth) MonthHeading(entry.day, today)
-                                else if (newDay) DayDivider()
+                                else if (newDay) Spacer(Modifier.height(DaySpace))
                                 SwipeToDelete(
                                     onDelete = {
                                         mindFragmentViewModel.deleteFragment(

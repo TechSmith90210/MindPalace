@@ -18,14 +18,16 @@ data class Entry(
     val day: LocalDate? get() = writtenAt?.toLocalDate()
 }
 
+/** Entries written on one day. [more] is how many others that day has. */
+data class DayEntries(val entries: List<Entry>, val more: Int)
+
 data class HomeContent(
-    /** The latest entry of today. While it is null, Home asks its question instead. */
-    val today: Entry?,
-    val entries: List<Entry>,
+    val days: List<DayEntries>,
     val writtenThisMonth: Int
 )
 
-private const val HOME_ENTRIES = 6
+private const val ENTRIES_PER_DAY = 3
+private const val ENOUGH_ENTRIES = 6
 
 /** [fragments] must be ordered from newest to oldest. */
 fun homeContent(
@@ -35,17 +37,31 @@ fun homeContent(
 ): HomeContent {
     val entries = fragments.map { it.toEntry(zone) }
     return HomeContent(
-        today = entries.firstOrNull { it.day == today },
-        entries = entries.take(HOME_ENTRIES),
+        days = latestDays(entries),
         writtenThisMonth = entries.count {
             it.day?.let(YearMonth::from) == YearMonth.from(today)
         }
     )
 }
 
-fun MindFragmentSummary.toEntry(zone: ZoneId = ZoneId.systemDefault()) = Entry(
-    id = id,
-    title = title.ifBlank { "Untitled" },
-    words = contentPreview(content),
-    writtenAt = parseStoredTime(createdAt, zone)?.toLocalDateTime()
-)
+/** Whole days, newest first, until there are enough entries. A busy day is cut short. */
+private fun latestDays(entries: List<Entry>): List<DayEntries> = buildList {
+    var rest = entries
+    while (rest.isNotEmpty() && sumOf { it.entries.size } < ENOUGH_ENTRIES) {
+        val day = rest.takeWhile { it.day == rest.first().day }
+        val shown = day.take(ENTRIES_PER_DAY)
+        add(DayEntries(shown, more = day.size - shown.size))
+        rest = rest.drop(day.size)
+    }
+}
+
+/** An entry without a title is named by its first words. */
+fun MindFragmentSummary.toEntry(zone: ZoneId = ZoneId.systemDefault()): Entry {
+    val words = contentPreview(content)
+    return Entry(
+        id = id,
+        title = title.ifBlank { words }.ifBlank { "Untitled" },
+        words = if (title.isBlank()) "" else words,
+        writtenAt = parseStoredTime(createdAt, zone)?.toLocalDateTime()
+    )
+}

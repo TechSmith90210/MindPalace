@@ -24,13 +24,17 @@ class EditorSessions @Inject constructor() {
         savers[key] = saver
     }
 
-    private val unopened = mutableSetOf<String>()
+    private val unopened = mutableMapOf<String, String>()
 
-    /** An id for a document that exists only on this device until something is written in it. */
-    fun newDocumentId(): String = UUID.randomUUID().toString().also { unopened += it }
+    /**
+     * An id for a document that exists only on this device until something is written in it.
+     * [text] is plain text for it to start with.
+     */
+    fun newDocumentId(text: String = ""): String =
+        UUID.randomUUID().toString().also { unopened[it] = text }
 
-    /** True once for each id from [newDocumentId]. */
-    fun takeNew(id: String): Boolean = unopened.remove(id)
+    /** The text to start with, once for each id from [newDocumentId]. Null for other documents. */
+    fun takeNew(id: String): String? = unopened.remove(id)
 
     /** Savers of documents that the server does not have yet. */
     fun uncreated(): List<DocumentSaver> = savers.values.filter { it.isNew }

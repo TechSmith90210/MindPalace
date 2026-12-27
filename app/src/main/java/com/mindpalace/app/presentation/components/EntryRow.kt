@@ -1,6 +1,5 @@
 package com.mindpalace.app.presentation.components
 
-import android.text.format.DateFormat
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -12,25 +11,23 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -38,18 +35,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.mindpalace.app.R
 import com.mindpalace.app.core.highlightQueryInTitle
 import com.mindpalace.app.domain.home.Entry
 import java.time.LocalDate
-import java.time.LocalDateTime
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 
 /**
  * A fragment in a list. [showDay] is true for the first entry of each day, so that entries of
  * one day share its date. [monthShown] is true where a heading already names the month;
- * otherwise a day of another month shows its month in place of the weekday.
+ * otherwise a day of another month shows its month in place of the weekday. [open] gives the entry
+ * a larger title and more of its words, like the page a diary is open at.
  */
 @Composable
 fun EntryRow(
@@ -59,46 +55,65 @@ fun EntryRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     query: String = "",
-    monthShown: Boolean = false
+    monthShown: Boolean = false,
+    open: Boolean = false
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(onClickLabel = "Open", onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(horizontal = 20.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Box(Modifier.width(44.dp)) {
             entry.day?.takeIf { showDay }?.let { DayMark(it, today, monthShown) }
         }
-        Column(Modifier.weight(1f)) {
+        Column(
+            Modifier
+                .weight(1f)
+                .clip(cardShape)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .clickable(role = Role.Button, onClickLabel = "Open", onClick = onClick)
+                .heightIn(min = CARD_HEIGHT)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.Center
+        ) {
+            val hasWords = entry.words.isNotBlank()
             Text(
                 highlightQueryInTitle(entry.title, query),
-                style = MaterialTheme.typography.titleSmall,
+                style = if (open) MaterialTheme.typography.titleMedium
+                else MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 2,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = if (hasWords) 1 else 2,
                 overflow = TextOverflow.Ellipsis
             )
-            if (entry.words.isNotBlank()) {
+            if (hasWords) {
                 Text(
                     entry.words,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 2.dp)
+                    maxLines = if (open) 2 else 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
-            entry.writtenAt?.let { WrittenTime(it, Modifier.padding(top = 6.dp)) }
         }
     }
 }
 
+private val cardShape = RoundedCornerShape(16.dp)
+private val CARD_HEIGHT = 68.dp
+
+/** The space between two days, on top of the space between their entries. */
+val DaySpace = 12.dp
+
 /** The shape of a few rows, while the entries are on their way. */
 @Composable
-fun EntryPlaceholders(animated: Boolean, modifier: Modifier = Modifier) {
-    val color = MaterialTheme.colorScheme.surfaceVariant
+fun EntryPlaceholders(
+    animated: Boolean,
+    modifier: Modifier = Modifier,
+    rowModifier: (Int) -> Modifier = { Modifier }
+) {
+    val color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
     val pulse = if (animated) {
         rememberInfiniteTransition(label = "placeholders").animateFloat(
             initialValue = 1f,
@@ -120,24 +135,31 @@ fun EntryPlaceholders(animated: Boolean, modifier: Modifier = Modifier) {
                 .background(color, RoundedCornerShape(6.dp))
         )
         repeat(PLACEHOLDERS) { index ->
-            if (index > 0) DayDivider()
+            if (index > 0) Spacer(Modifier.height(DaySpace))
             Row(
-                Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                rowModifier(index).padding(horizontal = 20.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Column(
-                    Modifier.width(44.dp),
+                    Modifier
+                        .width(44.dp)
+                        .padding(top = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Bar(0.7f, 26.dp)
                     Bar(0.55f, 10.dp)
                 }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Bar(if (index % 2 == 0) 0.5f else 0.38f, 16.dp)
-                    Bar(1f, 11.dp)
-                    Bar(if (index % 2 == 0) 0.82f else 0.92f, 11.dp)
-                    Bar(0.2f, 10.dp)
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .height(CARD_HEIGHT)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh, cardShape)
+                        .padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)
+                ) {
+                    Bar(if (index % 2 == 0) 0.5f else 0.38f, 14.dp)
+                    Bar(if (index % 2 == 0) 0.85f else 0.95f, 10.dp)
                 }
             }
         }
@@ -145,15 +167,6 @@ fun EntryPlaceholders(animated: Boolean, modifier: Modifier = Modifier) {
 }
 
 private const val PLACEHOLDERS = 3
-
-/** The line between two days. */
-@Composable
-fun DayDivider(modifier: Modifier = Modifier) {
-    HorizontalDivider(
-        modifier.padding(horizontal = 20.dp),
-        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
-    )
-}
 
 @Composable
 private fun DayMark(day: LocalDate, today: LocalDate, monthShown: Boolean) {
@@ -164,7 +177,12 @@ private fun DayMark(day: LocalDate, today: LocalDate, monthShown: Boolean) {
         day.year == today.year -> day.format(month)
         else -> day.format(monthAndYear)
     }
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = if (isToday) 4.dp else 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
         val number = day.dayOfMonth.toString()
         if (isToday) {
             Box(
@@ -201,36 +219,6 @@ private fun DayMark(day: LocalDate, today: LocalDate, monthShown: Boolean) {
     }
 }
 
-@Composable
-private fun WrittenTime(time: LocalDateTime, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val clock = remember(context) { if (DateFormat.is24HourFormat(context)) hours24 else hours12 }
-    val icon = when (time.hour) {
-        in 5..16 -> R.drawable.time_day
-        in 17..19 -> R.drawable.time_evening
-        else -> R.drawable.time_night
-    }
-    Row(
-        modifier,
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp)
-    ) {
-        Icon(
-            painterResource(icon),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.secondary,
-            modifier = Modifier.size(15.dp)
-        )
-        Text(
-            time.format(clock).lowercase(),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-}
-
 private val weekday = DateTimeFormatter.ofPattern("EEE")
 private val month = DateTimeFormatter.ofPattern("MMM")
 private val monthAndYear = DateTimeFormatter.ofPattern("MMM ''yy")
-private val hours12 = DateTimeFormatter.ofPattern("h:mm a")
-private val hours24 = DateTimeFormatter.ofPattern("HH:mm")

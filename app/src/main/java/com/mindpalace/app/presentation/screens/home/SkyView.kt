@@ -16,10 +16,13 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.PathParser
 import com.mindpalace.app.presentation.theme.Moon
 import com.mindpalace.app.presentation.theme.MoonMark
@@ -90,12 +93,66 @@ fun SkyView(
     }
 }
 
-/** The soft lower edge of the ground, over the page below it. */
+/** The soft upper edge of the page, which slides over the ground. [flat] 1 is a straight line. */
 @Composable
-fun GroundEdge(ground: Color, modifier: Modifier = Modifier) {
-    val edge = remember { path("M0 -1H328V2C250 -8 170 28 96 20C54 15 24 4 0 8Z") }
+fun PageEdge(page: Color, flat: () -> Float, modifier: Modifier = Modifier) {
+    val edge = remember { path("M0 8C24 4 54 15 96 20C170 28 250 -8 328 2V25H0Z") }
     Canvas(modifier) {
-        scale(size.width / SKY_WIDTH, size.height / 24f, Offset.Zero) { drawPath(edge, ground) }
+        val curve = size.height * (1f - flat())
+        if (curve > 0f) {
+            scale(size.width / SKY_WIDTH, curve / 24f, Offset.Zero) { drawPath(edge, page) }
+        }
+        drawRect(page, Offset(0f, curve), Size(size.width, size.height - curve))
+    }
+}
+
+/**
+ * The balloon over two hills, all in lighter shades of the [ground]. As [lift] goes to 1 the balloon
+ * rises, and then [seconds] sways it.
+ */
+@Composable
+fun BalloonScene(
+    ground: Color,
+    lift: () -> Float,
+    seconds: () -> Float,
+    modifier: Modifier = Modifier
+) {
+    val shapes = remember { SkyShapes() }
+    val farHill = remember { path("M96 84C160 84 196 56 244 58C284 60 300 48 328 42V84Z") }
+    val nearHill = remember { path("M40 84C120 84 168 70 224 73C270 76 300 66 328 64V84Z") }
+    Canvas(modifier) {
+        val up = lift()
+        val time = seconds()
+        fun shade(light: Float) = lerp(ground, OnGround, light)
+        val unit = size.height / 84f
+        val end = size.width / unit
+        fun at(x: Float, y: Float, scale: Float, draw: DrawScope.() -> Unit) = withTransform({
+            scale(unit, unit, Offset.Zero)
+            translate(end - x, y)
+            scale(scale, scale, Offset.Zero)
+        }) { draw() }
+        at(24f + 12f * up, 30f, 0.4f) { drawPath(shapes.cloud, shade(0.16f)) }
+        at(102f + 16f * up, 52f, 0.52f) { drawPath(shapes.cloud, shade(0.22f)) }
+        scale(size.width / SKY_WIDTH, unit, Offset.Zero) {
+            // The hills sink a little, which makes the balloon seem to go higher.
+            translate(top = 5f * up) { drawPath(farHill, shade(0.10f)) }
+            translate(top = 9f * up) { drawPath(nearHill, shade(0.17f)) }
+        }
+        val x = 66f - 5f * up * swing(time, 2.6f)
+        at(x, 39f - 4f * up + 1.5f * up * swing(time, 1.7f), 0.74f - 0.06f * up) {
+            rotate(5f * up * swing(time, 2.6f, 0.1f), Offset(0f, -10f)) {
+                drawLine(shade(0.7f), Offset(-8f, 22f), Offset(-6f, 35f), 1.6f)
+                drawLine(shade(0.7f), Offset(8f, 22f), Offset(6f, 35f), 1.6f)
+                drawPath(shapes.balloon, shade(0.92f))
+                // The far side of the balloon is a little darker.
+                clipPath(shapes.balloon) {
+                    drawCircle(shade(0.74f), 46f, Offset(48f, -4f))
+                }
+                drawPath(shapes.stripe, shade(0.5f))
+                drawRoundRect(shade(0.8f), Offset(-8f, 34f), Size(16f, 11f), CornerRadius(3f))
+                drawRoundRect(shade(0.5f), Offset(-9f, 33f), Size(18f, 3.4f), CornerRadius(1.7f))
+            }
+        }
     }
 }
 

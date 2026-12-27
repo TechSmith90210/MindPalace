@@ -43,11 +43,21 @@ fun contentPreview(content: String, maxLength: Int = 200): String {
         .take(maxLength)
 }
 
-fun blankSnapshot() = DocumentSnapshot(
-    title = "",
-    description = "",
-    content = encodeContent("", listOf(BlockJson(UUID.randomUUID().toString(), "")))
-)
+fun blankSnapshot() = textSnapshot("")
+
+/** A document without a title that holds [text], which is plain text. */
+fun textSnapshot(text: String): DocumentSnapshot {
+    val html = text.trim()
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace("\n", "<br>")
+    return DocumentSnapshot(
+        title = "",
+        description = "",
+        content = encodeContent("", listOf(BlockJson(UUID.randomUUID().toString(), html)))
+    )
+}
 
 fun MindBlogWithUser.toSnapshot() =
     DocumentSnapshot(title = title, description = description, content = content)

@@ -33,7 +33,7 @@ class MindFragmentViewModel @Inject constructor(
     }
 
     /** Nothing is saved until the user writes something in the new fragment. */
-    fun newFragmentId(): String = sessions.newDocumentId()
+    fun newFragmentId(text: String = ""): String = sessions.newDocumentId(text)
 
     fun getAllFragments(userId: String) {
         viewModelScope.launch {

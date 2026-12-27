@@ -51,8 +51,8 @@ fun RootScreen(
     val mindBlogViewModel: BlogViewModel = hiltViewModel()
 
     // Opened before anything is saved. The editor creates the document once it has some text.
-    fun openNewFragment() = bottomNavController.navigate(
-        "mind_fragment_editor/${mindFragmentViewModel.newFragmentId()}"
+    fun openNewFragment(text: String = "") = bottomNavController.navigate(
+        "mind_fragment_editor/${mindFragmentViewModel.newFragmentId(text)}"
     ) { launchSingleTop = true }
 
     fun openNewBlog() = bottomNavController.navigate(
@@ -108,6 +108,7 @@ fun RootScreen(
                             onCreateFragmentClick = {
                                 openNewFragment()
                             },
+                            onSpoken = { text -> openNewFragment(text) },
                             onAllFragmentsClick = {
                                 bottomNavController.navigate("all_fragments_screen")
                             }
