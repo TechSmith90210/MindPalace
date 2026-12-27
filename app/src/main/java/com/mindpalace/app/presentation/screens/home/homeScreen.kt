@@ -1,12 +1,7 @@
 package com.mindpalace.app.presentation.screens.home
 
-import android.content.ActivityNotFoundException
-import android.content.Intent
 import android.provider.Settings
-import android.speech.RecognizerIntent
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -83,7 +78,10 @@ import com.mindpalace.app.presentation.components.EntryPlaceholders
 import com.mindpalace.app.presentation.components.EntryRow
 import com.mindpalace.app.presentation.components.ErrorState
 import com.mindpalace.app.presentation.components.LocalBottomBarSpace
+import com.mindpalace.app.presentation.components.QUESTION
 import com.mindpalace.app.presentation.components.StatusBarIcons
+import com.mindpalace.app.presentation.components.behindStatusBar
+import com.mindpalace.app.presentation.components.rememberSpeech
 import com.mindpalace.app.presentation.theme.OnGround
 import com.mindpalace.app.presentation.theme.OnLightSky
 import com.mindpalace.app.presentation.theme.SkyPlaces
@@ -211,15 +209,7 @@ fun HomeScreen(
     // Drawn behind the status bar, which the root screen leaves free.
     BoxWithConstraints(
         Modifier
-            .layout { measurable, constraints ->
-                val placeable = measurable.measure(
-                    constraints.copy(
-                        minHeight = constraints.maxHeight + statusBar,
-                        maxHeight = constraints.maxHeight + statusBar
-                    )
-                )
-                layout(placeable.width, constraints.maxHeight) { placeable.place(0, -statusBar) }
-            }
+            .behindStatusBar()
             .background(pageColor)
     ) {
         val statusBarHeight = with(density) { statusBar.toDp() }
@@ -400,15 +390,7 @@ private fun TitleBar(
 
 @Composable
 private fun Question(onWrite: () -> Unit, onSpoken: (String) -> Unit, arrival: () -> Float) {
-    val context = LocalContext.current
-    val speech = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
-            ?.firstOrNull()
-            ?.takeIf { it.isNotBlank() }
-            ?.let(onSpoken)
-    }
+    val listen = rememberSpeech(onSpoken)
     Text(
         QUESTION,
         style = MaterialTheme.typography.headlineLarge,
@@ -445,16 +427,7 @@ private fun Question(onWrite: () -> Unit, onSpoken: (String) -> Unit, arrival: (
             )
         }
         IconButton(
-            onClick = {
-                try {
-                    speech.launch(listenIntent)
-                } catch (_: ActivityNotFoundException) {
-                    Toast.makeText(
-                        context, "This phone has no app that turns speech into text.",
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
-            },
+            onClick = listen,
             modifier = Modifier.padding(end = 4.dp)
         ) {
             Icon(
@@ -498,16 +471,6 @@ private val BAR_EDGE = 10.dp
 private val BLEND_DISTANCE = 150.dp
 private const val HEADER_PACE = 0.5f
 private val EDGE_HEIGHT = 28.dp
-
-private const val QUESTION = "What’s on your mind?"
-
-/** Android's own screen for speech, which needs no microphone permission from this app. */
-private val listenIntent
-    get() = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-        .putExtra(
-            RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
-        )
-        .putExtra(RecognizerIntent.EXTRA_PROMPT, QUESTION)
 
 @Composable
 private fun Fragments(

@@ -1,5 +1,6 @@
 package com.mindpalace.app.core
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
 import java.time.ZoneId
@@ -42,6 +43,14 @@ fun parseStoredTime(input: String, zone: ZoneId = ZoneId.systemDefault()): Zoned
             else -> (parsed as LocalDateTime).atOffset(ZoneOffset.UTC).atZoneSameInstant(zone)
         }
     }.getOrNull()
+
+/** Such as "Monday 28 December", with the year when it is not the year of [today]. */
+fun longDay(time: ZonedDateTime, today: LocalDate = LocalDate.now(time.zone)): String =
+    time.format(
+        DateTimeFormatter.ofPattern(
+            if (time.year == today.year) "EEEE d MMMM" else "EEEE d MMMM yyyy"
+        )
+    )
 
 fun formatCustomDateTime(input: String, zone: ZoneId = ZoneId.systemDefault()): String {
     if (input.isBlank()) return "Unknown"

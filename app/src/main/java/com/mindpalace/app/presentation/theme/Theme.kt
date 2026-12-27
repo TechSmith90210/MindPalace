@@ -88,6 +88,33 @@ private val DarkColors = darkColorScheme(
     onErrorContainer = Color(0xFFF9DCDE),
 )
 
+// The fragment page is dark in both themes. In the light theme it has the colour of the ground of
+// Home at night.
+private val PageColors = DarkColors.copy(
+    background = Color(0xFF2B2429),
+    surface = Color(0xFF372F35),
+    surfaceVariant = Color(0xFF453B42),
+    surfaceContainerLowest = Color(0xFF231D21),
+    surfaceContainerLow = Color(0xFF322A30),
+    surfaceContainer = Color(0xFF382F35),
+    surfaceContainerHigh = Color(0xFF40363D),
+    surfaceContainerHighest = Color(0xFF493F46),
+    surfaceBright = Color(0xFF52474F),
+    surfaceDim = Color(0xFF2B2429),
+    outline = Color(0xFF62565E),
+    outlineVariant = Color(0xFF71646D),
+)
+
+/** For writing a fragment: a dark page, whatever the theme of the phone. */
+@Composable
+fun FragmentPageTheme(content: @Composable () -> Unit) {
+    MaterialTheme(
+        colorScheme = if (isSystemInDarkTheme()) DarkColors else PageColors,
+        typography = Typography,
+        content = content
+    )
+}
+
 @Composable
 fun MindPalaceTheme(
     useDarkTheme: Boolean = isSystemInDarkTheme(),

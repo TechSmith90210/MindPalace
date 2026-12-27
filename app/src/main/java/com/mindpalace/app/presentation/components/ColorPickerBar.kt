@@ -15,6 +15,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.unit.dp
 import com.mindpalace.app.R
+import com.mindpalace.app.presentation.theme.TextColors
 import com.mohamedrejeb.richeditor.annotation.ExperimentalRichTextApi
 import com.mohamedrejeb.richeditor.model.RichTextState
 
@@ -24,20 +25,11 @@ fun ColorPickerBar(
     richTextState: RichTextState,
     onColorBarClose: () -> Unit
 ) {
-    val colors = listOf(
-        Color(0xFFB71C1C), // Dark Red
-        Color(0xFF0D47A1), // Dark Blue
-        Color(0xFF1B5E20), // Dark Green
-        Color(0xFF880E4F), // Dark Magenta
-        Color(0xFFFF8C00), // Dark Orange (darker orange)
-        Color(0xFF4B0082)  // Dark Slate Blue
-    )
-
     // Color Circles
-    colors.forEach { color ->
-        ColorCircle(color = color) {
+    TextColors.forEach { color ->
+        ColorCircle(color = color.stored) {
             richTextState.toggleSpanStyle(
-                SpanStyle(color = color)
+                SpanStyle(color = color.stored)
             )
         }
     }

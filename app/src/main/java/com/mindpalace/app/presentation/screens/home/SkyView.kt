@@ -141,19 +141,58 @@ fun BalloonScene(
         val x = 66f - 5f * up * swing(time, 2.6f)
         at(x, 39f - 4f * up + 1.5f * up * swing(time, 1.7f), 0.74f - 0.06f * up) {
             rotate(5f * up * swing(time, 2.6f, 0.1f), Offset(0f, -10f)) {
-                drawLine(shade(0.7f), Offset(-8f, 22f), Offset(-6f, 35f), 1.6f)
-                drawLine(shade(0.7f), Offset(8f, 22f), Offset(6f, 35f), 1.6f)
-                drawPath(shapes.balloon, shade(0.92f))
-                // The far side of the balloon is a little darker.
-                clipPath(shapes.balloon) {
-                    drawCircle(shade(0.74f), 46f, Offset(48f, -4f))
-                }
-                drawPath(shapes.stripe, shade(0.5f))
-                drawRoundRect(shade(0.8f), Offset(-8f, 34f), Size(16f, 11f), CornerRadius(3f))
-                drawRoundRect(shade(0.5f), Offset(-9f, 33f), Size(18f, 3.4f), CornerRadius(1.7f))
+                litBalloon(shapes, ::shade)
             }
         }
     }
+}
+
+/**
+ * The lower edge of the fragment page: two hills with the balloon resting over them, in lighter
+ * shades of the [page]. [bob] moves the balloon by -1 to 1.
+ */
+@Composable
+fun RestingHills(
+    page: Color, modifier: Modifier = Modifier, balloon: Boolean = false, bob: () -> Float = { 0f }
+) {
+    val shapes = remember { SkyShapes() }
+    val farHill = remember { path("M0 165V95C70 71 130 103 190 91C240 81 270 59 300 53V165Z") }
+    val nearHill = remember { path("M0 165V131C80 109 150 135 210 125C250 118 280 107 300 109V165Z") }
+    Canvas(modifier) {
+        fun shade(light: Float) = lerp(page, OnGround, light)
+        val unit = size.height / 165f
+        scale(size.width / 300f, unit, Offset.Zero) { drawPath(farHill, shade(FAR_HILL)) }
+        if (balloon) {
+            withTransform({
+                scale(unit, unit, Offset.Zero)
+                translate(size.width / unit - 64f, 47f + 2.5f * bob())
+                scale(0.86f, 0.86f, Offset.Zero)
+                rotate(1.5f * bob(), Offset(0f, -10f))
+            }) {
+                litBalloon(shapes, ::shade)
+            }
+        }
+        scale(size.width / 300f, unit, Offset.Zero) { drawPath(nearHill, shade(NEAR_HILL)) }
+    }
+}
+
+/** The colour of the near hill of [RestingHills], to carry on below it. */
+fun nearHill(page: Color): Color = lerp(page, OnGround, NEAR_HILL)
+
+private const val FAR_HILL = 0.07f
+private const val NEAR_HILL = 0.15f
+
+private fun DrawScope.litBalloon(shapes: SkyShapes, shade: (Float) -> Color) {
+    drawLine(shade(0.7f), Offset(-8f, 22f), Offset(-6f, 35f), 1.6f)
+    drawLine(shade(0.7f), Offset(8f, 22f), Offset(6f, 35f), 1.6f)
+    drawPath(shapes.balloon, shade(0.92f))
+    // The far side of the balloon is a little darker.
+    clipPath(shapes.balloon) {
+        drawCircle(shade(0.74f), 46f, Offset(48f, -4f))
+    }
+    drawPath(shapes.stripe, shade(0.5f))
+    drawRoundRect(shade(0.8f), Offset(-8f, 34f), Size(16f, 11f), CornerRadius(3f))
+    drawRoundRect(shade(0.5f), Offset(-9f, 33f), Size(18f, 3.4f), CornerRadius(1.7f))
 }
 
 /** Moves between -1 and 1, once every [period] seconds. */

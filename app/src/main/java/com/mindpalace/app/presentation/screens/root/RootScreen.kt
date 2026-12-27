@@ -68,6 +68,9 @@ fun RootScreen(
             currentRoute?.startsWith("profile_screen/") == true
 
 
+    // Draws behind the navigation bar and leaves room for it itself.
+    val onFragment = currentRoute?.startsWith("mind_fragment_editor") == true
+
     val screenLayer = rememberGraphicsLayer()
 
     Scaffold(
@@ -95,7 +98,8 @@ fun RootScreen(
                         .recordInto(screenLayer)
                         .padding(
                             top = padding.calculateTopPadding(),
-                            bottom = if (showBottomBar) 0.dp else padding.calculateBottomPadding()
+                            bottom = if (showBottomBar || onFragment) 0.dp
+                            else padding.calculateBottomPadding()
                         )
                         .consumeWindowInsets(padding)
                 ) {

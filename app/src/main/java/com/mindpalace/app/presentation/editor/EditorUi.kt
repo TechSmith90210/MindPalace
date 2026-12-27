@@ -36,12 +36,17 @@ import com.mindpalace.app.domain.editor.SaveStatus
 import com.mindpalace.app.domain.editor.decodeContent
 import com.mindpalace.app.domain.editor.encodeContent
 import com.mindpalace.app.presentation.components.RichTextBlock
+import com.mindpalace.app.presentation.theme.htmlOnDark
+import com.mindpalace.app.presentation.theme.htmlToStore
 import com.mohamedrejeb.richeditor.model.RichTextState
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 
-/** The on-screen text of one document. [document] must hold content that decodes. */
-class EditorFields(document: DocumentSnapshot) {
+/**
+ * The on-screen text of one document. [document] must hold content that decodes. With [darkPage],
+ * text colours are shown in lighter shades and stored as they were.
+ */
+class EditorFields(document: DocumentSnapshot, private val darkPage: Boolean = false) {
     val title = mutableStateOf(document.title)
     val description = mutableStateOf(document.description)
     val blocks = mutableStateListOf<RichTextBlock>()
@@ -50,7 +55,9 @@ class EditorFields(document: DocumentSnapshot) {
     init {
         decodeContent(document.content).getOrThrow().blocks.forEach {
             blocks.add(RichTextBlock(it.id))
-            blockStates[it.id] = RichTextState().apply { setHtml(it.text) }
+            blockStates[it.id] = RichTextState().apply {
+                setHtml(if (darkPage) htmlOnDark(it.text) else it.text)
+            }
         }
         if (blocks.isEmpty()) blocks.add(RichTextBlock())
     }
@@ -60,7 +67,8 @@ class EditorFields(document: DocumentSnapshot) {
             val state = blockStates[block.id]
             // Reading the text makes this recompute on formatting changes too.
             state?.annotatedString
-            BlockJson(block.id, state?.toHtml() ?: "")
+            val html = state?.toHtml() ?: ""
+            BlockJson(block.id, if (darkPage) htmlToStore(html) else html)
         })
         return DocumentSnapshot(title.value, description.value, content)
     }
@@ -128,6 +136,21 @@ fun SaveStatusRow(saver: DocumentSaver, deleteError: String?, onUseSavedVersion:
             )
         }
     }
+}
+
+/** One quiet word for the top bar. Problems need [SaveStatusRow]. */
+@Composable
+fun SaveStatusLabel(status: SaveStatus, modifier: Modifier = Modifier) {
+    Text(
+        text = when (status) {
+            SaveStatus.Saved -> "Saved"
+            SaveStatus.Pending, SaveStatus.Saving -> "Saving…"
+            else -> ""
+        },
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier
+    )
 }
 
 /** Shown until a document is ready to edit. */
